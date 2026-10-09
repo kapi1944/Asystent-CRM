@@ -1,0 +1,95 @@
+:has(> input.asystent-crm-pole-kalendarza + button.ui-datepicker-trigger) {
+  position: relative;
+  padding-right: 34px;
+}
+input.asystent-crm-pole-kalendarza + button.ui-datepicker-trigger {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #52694b;
+  font-size: 0;
+  cursor: pointer;
+}
+input.asystent-crm-pole-kalendarza + button.ui-datepicker-trigger::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  background: linear-gradient(currentColor, currentColor) 0 3px / 100% 1px no-repeat,
+    radial-gradient(circle, currentColor 1px, transparent 1px) 1px 5px / 4px 4px;
+}
+input.asystent-crm-pole-kalendarza + button.ui-datepicker-trigger:hover,
+input.asystent-crm-pole-kalendarza + button.ui-datepicker-trigger:focus-visible {
+  background: #e6f4df;
+  outline: 1px solid #93b781;
+}
+#ui-datepicker-div.asystent-crm-kalendarz {
+  z-index: 2147483000 !important;
+  box-sizing: border-box;
+  margin: 0;
+  background: #fff;
+  color: #243327;
+}
+#ui-datepicker-div.asystent-crm-kalendarz .ui-datepicker-group {
+  box-sizing: border-box;
+  padding: 0 4px;
+}
+#ui-datepicker-div.asystent-crm-kalendarz .ui-datepicker-calendar {
+  width: 100%;
+  table-layout: fixed;
+  margin: 0;
+}
+#ui-datepicker-div.asystent-crm-kalendarz .ui-datepicker-calendar td {
+  padding: 0;
+  text-align: center;
+}
+#ui-datepicker-div.asystent-crm-kalendarz .ui-datepicker-calendar td a {
+  display: block;
+  box-sizing: border-box;
+  width: auto;
+  margin: 0;
+  padding: 5px 0;
+  border-radius: 0;
+  text-align: center;
+}
+#ui-datepicker-div.asystent-crm-kalendarz .ui-datepicker-week-end,
+#ui-datepicker-div.asystent-crm-kalendarz .asystent-weekend a,
+#ui-datepicker-div.asystent-crm-kalendarz .asystent-przeszla a {
+  color: #6b736c;
+}
+#ui-datepicker-div.asystent-crm-kalendarz td.asystent-przeszla,
+#ui-datepicker-div.asystent-crm-kalendarz .asystent-przeszla a {
+  background: #d9d9d9;
+  border-color: #c5c5c5;
+  color: #454545;
+}
+#ui-datepicker-div.asystent-crm-kalendarz td.asystent-weekend,
+#ui-datepicker-div.asystent-crm-kalendarz .asystent-weekend a {
+  background: #bfbfbf;
+  border-color: #ababab;
+  color: #454545;
+}
+#ui-datepicker-div.asystent-crm-kalendarz td.ui-datepicker-today:not(.ui-datepicker-current-day),
+#ui-datepicker-div.asystent-crm-kalendarz .ui-datepicker-today a:not(.ui-state-active) {
+  background: #fff;
+  color: #243327;
+  border: 1px solid #78916e;
+}
+#ui-datepicker-div.asystent-crm-kalendarz td.ui-datepicker-current-day,
+#ui-datepicker-div.asystent-crm-kalendarz td a.ui-state-active {
+  background: #e6f4df;
+  color: #20351c;
+  border: 1px solid #93b781;
+  opacity: 1;
+}

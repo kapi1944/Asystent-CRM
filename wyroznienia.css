@@ -1,0 +1,18 @@
+tr.asystent-crm-zgodny > td, tr.asystent-crm-zgodny > th {
+  background-color: #e2f5e9 !important;
+  color: #163d26 !important;
+  box-shadow: inset 0 2px #27854d, inset 0 -2px #27854d !important;
+}
+tr.asystent-crm-weryfikacja > td, tr.asystent-crm-weryfikacja > th {
+  background-color: #fff0d5 !important;
+  color: #573700 !important;
+  box-shadow: inset 0 2px #bb770b, inset 0 -2px #bb770b !important;
+}
+tr.asystent-crm-brak > td, tr.asystent-crm-brak > th {
+  background-color: #ffe4e4 !important;
+  color: #621f1f !important;
+  box-shadow: inset 0 2px #ba3535, inset 0 -2px #ba3535 !important;
+}
+.asystent-crm-autofill-komorka {
+  background-color: #e6f4df !important;
+}

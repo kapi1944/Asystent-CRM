@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<title>Lokalny formularz terminów — Asystent CRM</title>
+<link rel="stylesheet" href="biblioteki/jquery-ui.css">
+<link rel="stylesheet" href="../kalendarz.css">
+<style>
+  body { font: 16px Arial; margin: 24px; min-height: 1700px; }
+  label { display: block; margin: 14px 0; }
+  input { padding: 8px; }
+  #formularz { position: relative; }
+</style>
+<h1>Lokalny test kalendarza</h1>
+<p>Pola są syntetyczne. Nie odpowiadają selektorom produkcyjnego CRM.</p>
+<form id="formularz">
+  <label>Termin od <input id="lokalny-od" autocomplete="off" autofocus></label>
+  <label>Termin do <input id="lokalny-do" autocomplete="off"></label>
+  <button type="button" id="zamknij">Zamknij kalendarz</button>
+</form>
+<script src="biblioteki/jquery.js"></script>
+<script src="biblioteki/jquery-ui.js"></script>
+<script src="../kalendarz.js"></script>
+<script src="../kalendarz-crm.js"></script>
+<script>
+  jQuery.datepicker.setDefaults({
+    dateFormat: "yy-mm-dd", firstDay: 1,
+    monthNames: ["Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec", "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"],
+    dayNamesMin: ["N", "Pn", "Wt", "Śr", "Cz", "Pt", "So"]
+  });
+  const poleOd = document.getElementById("lokalny-od");
+  const poleDo = document.getElementById("lokalny-do");
+  jQuery(poleOd).datepicker({ minDate: 0, beforeShowDay: jQuery.datepicker.noWeekends });
+  jQuery(poleDo).datepicker({ minDate: 0, beforeShowDay: jQuery.datepicker.noWeekends });
+  // Ochrona focusu działa również przed jawnym powiązaniem obu terminów.
+  poleOd.blur();
+  poleOd.focus();
+  AsystentKalendarzCRM.podlaczTerminy(poleOd, poleDo);
+  // Odtworzenie niepożądanego programowego focusu, bez świadomej akcji.
+  poleOd.focus();
+  jQuery(poleOd).trigger("focus");
+  jQuery(poleOd).datepicker("show");
+  document.getElementById("zamknij").addEventListener("click", () => jQuery(poleDo).datepicker("hide"));
+</script>
+</html>

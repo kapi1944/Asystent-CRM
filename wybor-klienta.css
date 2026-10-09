@@ -1,0 +1,20 @@
+.asystent-klient-wiersz {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 10ch;
+  align-items: center;
+  column-gap: 14px;
+  min-width: 12ch;
+}
+.asystent-klient-nazwa {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.asystent-klient-nip {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.95em;
+  color: #555;
+  overflow: visible;
+}

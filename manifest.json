@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "ASYSTENT CRM",
+  "version": "1.0.0",
+  "description": "Lokalny asystent CRM SEMPER: porównanie uczestników i przygotowanie danych zgłoszenia.",
+  "permissions": [
+    "storage"
+  ],
+  "background": { "service_worker": "tlo.js" },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://crm-semper.pl/cmr/wavepanel/*"
+      ],
+      "js": [
+        "uczestnicy.js",
+        "zgloszenia.js",
+        "dom.js",
+        "diagnostyka.js",
+        "dokumenty.js",
+        "panel.js"
+      ],
+      "css": [
+        "wyroznienia.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://crm-semper.pl/cmr/wavepanel/szko.php*", "https://crm-semper.pl/cmr/wavepanel/szko_term_adm.php*"],
+      "js": ["kalendarz.js", "kalendarz-crm.js"],
+      "css": ["kalendarz.css"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://crm-semper.pl/cmr/wavepanel/*"],
+      "js": ["szablony-crm.js", "wybor-klienta.js"],
+      "css": ["wybor-klienta.css"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    }
+  ]
+}
