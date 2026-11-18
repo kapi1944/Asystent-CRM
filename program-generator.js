@@ -6,7 +6,7 @@
     const wezel = document.createElement(znacznik); wezel.textContent = tekst; wezel.className = klasa; rodzic.append(wezel); return wezel;
   }
   function przycisk(rodzic, tekst, akcja, niedostepny = false) {
-    const nowy = dodaj(rodzic, "button", tekst); nowy.disabled = niedostepny; nowy.addEventListener("click", akcja); return nowy;
+    const nowy = dodaj(rodzic, "button", tekst); if (tekst.startsWith("Usuń")) nowy.className = "niebezpieczny ikona-usun"; nowy.disabled = niedostepny; nowy.addEventListener("click", akcja); return nowy;
   }
   function pole(rodzic, etykieta, wartosc, zmien, wielowierszowe = false) {
     const opis = dodaj(rodzic, "label", etykieta);

@@ -6,12 +6,13 @@
     return {
       przypisz(klucz, kontrolka) { if (kontrolka) akcje.set(klucz, kontrolka); else akcje.delete(klucz); },
       wyczysc() { akcje.clear(); },
-      wykonaj(klucz) {
+      wykonajStan(klucz) {
         const kontrolka = akcje.get(klucz);
-        if (!kontrolka || !dostepny(kontrolka)) return "niedostępna — brak potwierdzonej akcji CRM";
-        try { kontrolka.click(); return "wywołano akcję CRM — sprawdź dokument"; }
-        catch { return "błąd akcji CRM"; }
+        if (!kontrolka || !dostepny(kontrolka)) return { kod: "DOCUMENT_ACTION_FAILED", komunikat: "niedostępna — brak potwierdzonej akcji CRM" };
+        try { kontrolka.click(); return { kod: "DOCUMENT_ACTION_CALLED", komunikat: "wywołano akcję CRM — sprawdź dokument" }; }
+        catch { return { kod: "DOCUMENT_ACTION_FAILED", komunikat: "błąd akcji CRM" }; }
       },
+      wykonaj(klucz) { return this.wykonajStan(klucz).komunikat; },
       wszystkie(pozycja) { return rodzaje.map(rodzaj => rodzaj.nazwa + " — " + this.wykonaj(rodzaj.klucz + ":" + pozycja)); }
     };
   }
@@ -29,9 +30,13 @@
     const dostepny = kontrolka => kontrolka?.isConnected && !kontrolka.disabled && kontrolka.getAttribute("aria-disabled") !== "true" &&
       (ukryte.has(kontrolka) ? kontrolka.hidden && asystent.widoczny(kontrolka.parentElement) : asystent.widoczny(kontrolka));
     const adapter = utworzAdapterDrukow(dostepny);
-    function status(tekst) {
-      element("status-drukow").textContent = tekst;
-      if (pasek) pasek.querySelector('[role="status"]').textContent = tekst;
+    function status(kod, tekst) {
+      const wynik = asystent.statusOperacji(kod, { komunikat: tekst, kontekst: { operacja: "druki" } }, "status-drukow");
+      if (pasek) asystent.pokazStatus(pasek.querySelector('[role="status"]'), wynik);
+    }
+    function wykonajDruk(rodzaj, klucz) {
+      const wynik = adapter.wykonajStan(klucz);
+      status(wynik.kod, rodzaj.nazwa + " — " + wynik.komunikat);
     }
     function usunPasek() {
       for (const kontrolka of ukryte) { kontrolka.hidden = false; delete kontrolka.dataset.asystentDrukOryginal; }
@@ -41,7 +46,7 @@
       pozycja = wartosc;
       if (pasek) for (const kierunek of ["gora", "dol"]) pasek.querySelector("#logo-" + kierunek).setAttribute("aria-pressed", String(kierunek === pozycja));
     }
-    void chrome.storage.local.get(["asystentPozycjaLogo"]).then(zapis => wybierzPozycje(zapis.asystentPozycjaLogo === "dol" ? "dol" : "gora")).catch(() => status("Pamięć pozycji logo niedostępna."));
+    void chrome.storage.local.get(["asystentPozycjaLogo"]).then(zapis => wybierzPozycje(zapis.asystentPozycjaLogo === "dol" ? "dol" : "gora")).catch(() => status("STORAGE_FAILED", "Pamięć pozycji logo niedostępna."));
     function zamontujPasek() {
       usunPasek();
       const kontrolki = rodzaje.map(rodzaj => przypisane.get(rodzaj.klucz));
@@ -59,7 +64,7 @@
           new Set(przypisane.values()).size !== przypisane.size ||
           [...przypisane.values()].some(kontrolka => !kontener.contains(kontrolka) || !asystent.widoczny(kontrolka)) ||
           wszystkie.some(kontrolka => ![...przypisane.values()].includes(kontrolka))) {
-        status("Niepełne przypisania lub brak potwierdzonego paska bezpośrednio pod tabelą. Pozostawiono oryginały CRM."); return;
+        status("DOCUMENTS_REVIEW_REQUIRED", "Niepełne przypisania lub brak potwierdzonego paska bezpośrednio pod tabelą. Pozostawiono oryginały CRM."); return;
       }
       pasek = document.createElement("div");
       pasek.id = "asystent-crm-pasek-drukow";
@@ -75,21 +80,22 @@
       }
       for (const rodzaj of rodzaje) {
         const wiersz = document.createElement("div"); wiersz.className = "wiersz"; pasek.append(wiersz);
-        przycisk(wiersz, rodzaj.nazwa, () => status(rodzaj.nazwa + " — " + adapter.wykonaj(rodzaj.klucz)), "druk-" + rodzaj.klucz, przypisane.get(rodzaj.klucz));
-        przycisk(wiersz, "+ Logo", () => status(rodzaj.nazwa + " — " + adapter.wykonaj(przypisane.has(rodzaj.klucz + ":" + pozycja) ? rodzaj.klucz + ":" + pozycja : rodzaj.klucz + ":logo")), "logo-" + rodzaj.klucz);
+        przycisk(wiersz, rodzaj.nazwa, () => wykonajDruk(rodzaj, rodzaj.klucz), "druk-" + rodzaj.klucz, przypisane.get(rodzaj.klucz));
+        przycisk(wiersz, "+ Logo", () => wykonajDruk(rodzaj, przypisane.has(rodzaj.klucz + ":" + pozycja) ? rodzaj.klucz + ":" + pozycja : rodzaj.klucz + ":logo"), "logo-" + rodzaj.klucz);
       }
       const pozycje = document.createElement("div"); pozycje.textContent = "Pozycja logo: "; pasek.append(pozycje);
       for (const kierunek of ["gora", "dol"]) przycisk(pozycje, kierunek === "gora" ? "GÓRA" : "DÓŁ", async () => {
         wybierzPozycje(kierunek);
-        status("Pozycja działa wyłącznie dla osobno potwierdzonych akcji. Ogólna akcja logo nie zmienia położenia.");
-        try { await chrome.storage.local.set({ asystentPozycjaLogo: pozycja }); } catch { status("Nie udało się zapisać pozycji logo."); }
+        status("DOCUMENTS_REVIEW_REQUIRED", "Pozycja działa wyłącznie dla osobno potwierdzonych akcji. Ogólna akcja logo nie zmienia położenia.");
+        try { await chrome.storage.local.set({ asystentPozycjaLogo: pozycja }); } catch { status("STORAGE_FAILED", "Nie udało się zapisać pozycji logo."); }
       }, "logo-" + kierunek);
       przycisk(pasek, "+ Dodaj logo do wszystkich", () => {
-        status(rodzaje.map(rodzaj => rodzaj.nazwa + " — " + adapter.wykonaj(przypisane.has(rodzaj.klucz + ":" + pozycja) ? rodzaj.klucz + ":" + pozycja : rodzaj.klucz + ":logo")).join("\n"));
+        const wyniki = rodzaje.map(rodzaj => ({ rodzaj, ...adapter.wykonajStan(przypisane.has(rodzaj.klucz + ":" + pozycja) ? rodzaj.klucz + ":" + pozycja : rodzaj.klucz + ":logo") }));
+        status(wyniki.some(wynik => wynik.kod === "DOCUMENT_ACTION_FAILED") ? "DOCUMENT_ACTION_FAILED" : "DOCUMENT_ACTION_CALLED", wyniki.map(wynik => wynik.rodzaj.nazwa + " — " + wynik.komunikat).join("\n"));
       }, "logo-wszystkie");
       przycisk(pasek, "Generator programu szkolenia ↗", async () => {
-        try { if (!(await chrome.runtime.sendMessage({ akcja: "otworzGeneratorProgramu" }))?.otwarto) throw new Error(); status("Otwarto generator w nowej karcie."); }
-        catch { status("Nie udało się otworzyć generatora. Sprawdź rozszerzenie."); }
+        try { if (!(await chrome.runtime.sendMessage({ akcja: "otworzGeneratorProgramu" }))?.otwarto) throw new Error(); status("GENERATOR_OPENED", "Otwarto generator w nowej karcie."); }
+        catch { status("GENERATOR_FAILED", "Nie udało się otworzyć generatora. Sprawdź rozszerzenie."); }
       }, "generator");
       const wynik = document.createElement("p"); wynik.setAttribute("role", "status"); wynik.setAttribute("aria-live", "polite"); pasek.append(wynik);
       kontener.append(pasek);
@@ -98,7 +104,7 @@
       wybierzPozycje(pozycja);
       wzorce = [...przypisane].every(([, kontrolka]) => kontrolka.hasAttribute("onclick") || (kontrolka.hasAttribute("href") && !["", "#"].includes(kontrolka.getAttribute("href")))) ?
         [...przypisane].map(([klucz, kontrolka]) => [klucz, podpis(kontrolka)]) : null;
-      status("Oryginalne akcje CRM obsługuje pasek pod tabelą. Położenie logo i karta z logo wymagają potwierdzenia w CRM.");
+      status("DOCUMENTS_READY", "Oryginalne akcje CRM obsługuje pasek pod tabelą. Położenie logo i karta z logo wymagają potwierdzenia w CRM.");
     }
     function odczytajKontrolki() {
       usunPasek(); adapter.wyczysc(); przypisane.clear();
@@ -122,14 +128,14 @@
         });
         etykieta.append(wybor); element("przypisania-drukow").append(etykieta);
       }
-      status("Przypisz wszystkie kontrolki rzeczywistego paska. Szczegóły akcji są w podpowiedziach opcji; nic nie zapisujemy ani nie rekonstruujemy.");
+      status("DOCUMENTS_REVIEW_REQUIRED", "Przypisz wszystkie kontrolki rzeczywistego paska. Szczegóły akcji są w podpowiedziach opcji; nic nie zapisujemy ani nie rekonstruujemy.");
     }
     asystent.wyczyscAkcjeDrukow = () => { usunPasek(); adapter.wyczysc(); przypisane.clear(); wzorce = null; element("przypisania-drukow").replaceChildren(); };
     asystent.odswiezPasekDrukow = () => {
       if (pasek && (!pasek.isConnected || tabela?.nextElementSibling !== kontener || [...przypisane.values()].some(kontrolka => !dostepny(kontrolka)) ||
         [...kontener.querySelectorAll('button,a[href],input[type="button"],input[type="submit"]')].some(kontrolka => !pasek.contains(kontrolka) && !ukryte.has(kontrolka) && asystent.widoczny(kontrolka)))) {
         const poprzednie = wzorce;
-        asystent.wyczyscAkcjeDrukow(); wzorce = poprzednie; status("CRM zmienił pasek. Przywrócono oryginały; niezgodne akcje wymagają ponownego potwierdzenia.");
+        asystent.wyczyscAkcjeDrukow(); wzorce = poprzednie; status("DOCUMENTS_REVIEW_REQUIRED", "CRM zmienił pasek. Przywrócono oryginały; niezgodne akcje wymagają ponownego potwierdzenia.");
       }
       if (!pasek && wzorce) {
         const kontrolki = [...document.querySelectorAll('button,a[href],input[type="button"],input[type="submit"]')].filter(asystent.widoczny);

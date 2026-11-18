@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="pl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Generator programu szkolenia</title><link rel="stylesheet" href="program-generator.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Generator programu szkolenia</title><link rel="stylesheet" href="system-wizualny.css"><link rel="stylesheet" href="program-generator.css"></head>
 <body>
   <header><h1>Generator programu szkolenia</h1><p>Asystent CRM · lokalna edycja programu</p></header>
   <main>
     <details open id="import"><summary>Wklej pełną treść programu szkolenia</summary>
       <label for="zrodlo">Treść programu</label><textarea id="zrodlo" rows="12" placeholder="Tytuł szkolenia&#10;Cel szkolenia: ...&#10;Moduł 1: ..."></textarea>
-      <button id="parsuj-program">Rozpoznaj program</button>
+      <button id="parsuj-program" class="glowny ikona-szukaj">Rozpoznaj program</button>
       <p>Rozpoznanie zastępuje bieżącą edycję. Oryginał pozostaje w tym polu; nierozpoznana treść trafia do edytowalnych bloków. Dane pozostają w pamięci tej karty do jej zamknięcia.</p>
     </details>
     <p id="status" role="status" aria-live="polite">Wklej program lub dodaj pierwszy moduł.</p>
-    <nav aria-label="Tryb generatora"><button id="tryb-edycja" aria-pressed="true">EDYCJA</button><button id="tryb-podglad" aria-pressed="false">PODGLĄD</button></nav>
-    <div id="edycja"><label for="tytul">Tytuł szkolenia</label><input id="tytul" type="text"><div id="bloki"></div><button id="dodaj-modul">Dodaj moduł</button></div>
+    <nav class="zakladki" aria-label="Tryb generatora"><button id="tryb-edycja" aria-pressed="true">EDYCJA</button><button id="tryb-podglad" aria-pressed="false">PODGLĄD</button></nav>
+    <div id="edycja"><label for="tytul">Tytuł szkolenia</label><input id="tytul" type="text"><div id="bloki"></div><button id="dodaj-modul" class="drugi ikona-dodaj">Dodaj moduł</button></div>
     <article id="podglad" hidden aria-label="Podgląd dokumentu"></article>
   </main>
   <script src="program-parser.js"></script><script src="program-generator.js"></script>

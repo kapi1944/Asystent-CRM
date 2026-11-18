@@ -4,6 +4,19 @@ const sprawdz = require("node:assert/strict");
 const silnik = require("../uczestnicy.js");
 const przygotuj = (tekst, tryb = "auto", crm = []) => silnik.rozwiazListe(silnik.parsujListe(tekst).osoby, tryb, crm);
 
+testuj("Numeracja listy nie zmienia pól, e-maila ani wykrywania duplikatów", () => {
+  for (const tekst of ["1\tJan\tKowalski", "2.\tJan\tKowalski", "3  Jan\tKowalski", "4Jan\tKowalski", "5 Jan\tKowalski", "6 Jan Kowalski\t", "7. Jan Kowalski\t", "8) Jan Kowalski", "(9) Jan Kowalski", "[10] Jan Kowalski", "11 - Jan Kowalski", "11–Jan Kowalski", "12.\u00a0Jan Kowalski"]) {
+    const wynik = silnik.parsujListe(tekst + "\tjan@example.pl");
+    sprawdz.deepEqual(wynik.bledy, []);
+    const osoba = silnik.rozwiazListe(wynik.osoby, "imie-nazwisko")[0];
+    sprawdz.deepEqual([osoba.firstName, osoba.lastName, osoba.email], ["Jan", "Kowalski", "jan@example.pl"]);
+    sprawdz.equal(osoba.wejscie, tekst + "\tjan@example.pl");
+  }
+  sprawdz.deepEqual(silnik.ocenImport(przygotuj("1Jan Kowalski\n2. Jan Kowalski"), []).map(wynik => wynik.stan), ["gotowy", "duplikat"]);
+  sprawdz.equal(silnik.parsujListe("1. Jan Kowalski;2. Anna Nowak").osoby.length, 2);
+  for (const tekst of ["123", "Jan 2 Kowalski", "1. Jan Kowalski2", "1. jan@example.pl"]) sprawdz.equal(silnik.parsujListe(tekst).bledy.length, 1);
+});
+
 testuj("Zamiana całych pól zachowuje e-mail, surowe dane i pozostałe rekordy", () => {
   const osoby = przygotuj("Anna Maria\tKamińska-Kołacz\tanna@example.pl\nKatarzyna\tAdamczyk", "imie-nazwisko");
   const poczatkowe = structuredClone(osoby);
@@ -157,11 +170,14 @@ testuj("AUTO: potwierdzone pola CRM rozstrzygają nazwę nieznaną słownikowi",
   sprawdz.equal(silnik.ocenImport([osoba], crm)[0].stan, "istnieje");
 });
 
-testuj("AUTO analizuje większość całego zestawu, bez fuzzy", () => {
+testuj("AUTO korzysta z PESEL i nie potwierdza nieznanych rekordów większością listy", () => {
   const osoby = przygotuj("Kowalski Jan\nNowak Anna\nWiśniewski Piotr\nTestowy Olaf");
   sprawdz.deepEqual([osoby[3].firstName, osoby[3].lastName], ["Olaf", "Testowy"]);
   sprawdz.ok(osoby.every(osoba => osoba.orientacja === "LAST_FIRST"));
-  sprawdz.equal(przygotuj("Testowyy Olaf", "auto", przygotuj("Olaf Testowy", "imie-nazwisko"))[0].orientacja, "AMBIGUOUS");
+  const literowka = przygotuj("Testowyy Olaf", "auto", przygotuj("Olaf Testowy", "imie-nazwisko"));
+  sprawdz.equal(literowka[0].orientacja, "LAST_FIRST");
+  sprawdz.equal(silnik.ocenImport(literowka, przygotuj("Olaf Testowy", "imie-nazwisko"))[0].stan, "mozliwy");
+  sprawdz.equal(przygotuj("Kowalski Jan\nNowak Anna\nWiśniewski Piotr\nNierozpoznanex Nazwiskox")[3].orientacja, "AMBIGUOUS");
 });
 
 testuj("AUTO nie zgaduje z samych kolumn, sprzecznego CRM ani niepewnego podziału", () => {
@@ -300,9 +316,22 @@ testuj("Interpunkcja graniczna nie zmienia AUTO, tożsamości ani oryginalnego w
   }
 });
 
-testuj("Przecinek nie rozdziela niejednoznacznej listy na osoby", () => {
+testuj("Przecinek rozdziela pełne nazwy, nie rozstrzyga nieznanych kolumn", () => {
   const wynik = silnik.parsujListe("Balon Anna, Wójcicki Arkadiusz");
-  sprawdz.equal(wynik.osoby.length, 0);
-  sprawdz.equal(wynik.bledy.length, 1);
+  sprawdz.equal(wynik.osoby.length, 2);
+  sprawdz.equal(wynik.bledy.length, 0);
   sprawdz.equal(przygotuj("Testowy, Nieznany")[0].orientacja, "AMBIGUOUS");
+});
+
+testuj("Zapis „Imię Nazwisko - e-mail” rozdziela osobę od adresu, a łącznik w nazwisku zostaje", () => {
+  const lista = "Boruń Lucyna - lucyna.borun@arimr.gov.pl\nMarkowska-Komurek Anna - anna.markowska-komurek@arimr.gov.pl\nanna.nowak@example.pl - Anna Nowak\n1. Jan Kowalski – jan@example.pl";
+  const wynik = silnik.parsujListe(lista);
+  sprawdz.deepEqual(wynik.bledy, []);
+  sprawdz.deepEqual(wynik.osoby.map(osoba => [osoba.nazwa, osoba.email]), [
+    ["Boruń Lucyna", "lucyna.borun@arimr.gov.pl"],
+    ["Markowska-Komurek Anna", "anna.markowska-komurek@arimr.gov.pl"],
+    ["Anna Nowak", "anna.nowak@example.pl"],
+    ["Jan Kowalski", "jan@example.pl"]]);
+  const oceny = silnik.ocenImport(przygotuj(lista), []);
+  sprawdz.deepEqual(oceny.map(ocena => ocena.stan), ["gotowy", "gotowy", "gotowy", "gotowy"]);
 });

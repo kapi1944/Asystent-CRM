@@ -1,0 +1,27 @@
+/* Wspólna paleta nie zmienia wyglądu bez aktywnego motywu. */
+@media screen {
+  :root, :host {
+    --emerald-bg: #30373B;
+    --emerald-surface: #282D31;
+    --emerald-surface-alt: #23282B;
+    --emerald-header: #3D534C;
+    --emerald-accent: #22543B;
+    --emerald-text: #E9F0EC;
+    --emerald-text-muted: #B9C9C0;
+    --emerald-border: #82988C;
+    --emerald-hover: #394940;
+    --emerald-selected: #24583E;
+    --emerald-link: #A2E6C4;
+    --emerald-link-najechanie: #C5F5DB;
+    --emerald-tekst-nieaktywny: #9BAFA3;
+    --emerald-focus: #8DDBAF;
+    --emerald-success: #B8ECC7;
+    --emerald-success-bg: #20432F;
+    --emerald-warning: #FFE0A3;
+    --emerald-warning-bg: #4D3C20;
+    --emerald-error: #FFBDBD;
+    --emerald-error-bg: #502A2E;
+    --emerald-info: #B9DDFF;
+    --emerald-info-bg: #253F55;
+  }
+}

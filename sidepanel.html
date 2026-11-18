@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Asystent CRM — panel boczny</title><link rel="stylesheet" href="system-wizualny.css"><link rel="stylesheet" href="sidepanel.css"><link rel="stylesheet" href="motyw-paleta.css"><link rel="stylesheet" href="motyw-panel.css"></head>
+<body>
+  <header class="pasek-boczny">
+    <div class="pasek-boczny-gorny">
+      <strong>Asystent CRM</strong>
+      <p id="polaczenie" class="status-dostepnosci" role="status" aria-label="Stan CRM">Łączenie</p>
+      <button id="polacz" type="button" class="drugi" hidden>Połącz ponownie</button>
+      <button id="powrot" type="button" disabled class="dyskretny" aria-label="Wróć do panelu pływającego" title="Wróć do panelu pływającego">↗</button>
+      <button id="przelacz-motyw" type="button" class="dyskretny" aria-label="Zmień motyw CRM" title="Zmień motyw CRM">☀️</button>
+      <button id="ustawienia" type="button" class="dyskretny ustawienia-ikona" aria-label="Konfiguracja i zgłaszanie problemów" title="Konfiguracja i zgłaszanie problemów">⚙</button>
+    </div>
+    <div class="regulacja-skali" role="group" aria-label="Skala interfejsu">
+      <button id="skala-zmniejsz" type="button" aria-label="Zmniejsz skalę interfejsu" title="Zmniejsz skalę interfejsu">−</button>
+      <button id="skala-domyslna" type="button" aria-label="Przywróć skalę 100%" title="Przywróć skalę 100%">🔍 <span id="skala-wartosc">90%</span></button>
+      <button id="skala-zwieksz" type="button" aria-label="Zwiększ skalę interfejsu" title="Zwiększ skalę interfejsu">+</button>
+    </div>
+  </header>
+  <main id="widok" inert></main>
+  <details id="szczegoly-polaczenia"><summary>Połączenie i diagnostyka</summary><p id="wersja-rozszerzenia"></p><button id="serwis-generuj" type="button">Przygotuj raport serwisowy</button><textarea id="serwis-raport" aria-label="Podgląd raportu serwisowego" readonly></textarea><button id="serwis-kopiuj" type="button" disabled class="drugi ikona-kopiuj">Kopiuj raport po sprawdzeniu</button></details>
+  <script src="motyw-crm.js"></script><script src="statusy.js"></script><script src="sidepanel.js"></script>
+</body></html>

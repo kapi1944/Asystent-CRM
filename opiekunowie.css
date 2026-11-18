@@ -1,0 +1,29 @@
+.asystent-opiekunowie {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 5px 0;
+}
+.asystent-opiekunowie > button {
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 3px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background: var(--asystent-kolor-opiekuna);
+  color: #222222;
+  font: 600 12px/1.3 Arial, sans-serif;
+  white-space: normal;
+  cursor: pointer;
+}
+.asystent-opiekunowie > button[aria-pressed="true"] { border-color: #222222; text-decoration: underline; }
+.asystent-opiekunowie > button:hover:enabled { box-shadow: inset 0 0 0 1px #555; }
+.asystent-opiekunowie > button:focus-visible { outline: 2px solid #222222; outline-offset: 1px; }
+.asystent-opiekunowie > button:active:enabled { box-shadow: inset 0 1px 3px #555; }
+.asystent-opiekunowie > button:disabled { cursor: not-allowed; border-style: dashed; border-color: #777; }

@@ -2,6 +2,17 @@
   "use strict";
   // MAIN zapewnia dostęp do rzeczywistej instancji jQuery i Chosen CRM.
   if (globalThis.asystentSzablonySemper) return;
+  document.addEventListener("asystent-opcje-odswiez-wybor", zdarzenie => {
+    const pole = zdarzenie.target;
+    if (!(pole instanceof HTMLSelectElement) || !pole.matches(
+      'select[name="params[stat_ku]"], select[name="params[vat_jed][]"], select[name="params[vat_st][]"]'
+    ) || !pole.form?.matches('form#forma[method="post" i]') ||
+        pole.form.querySelector('input[name="params[opc]"]')?.value !== "add" ||
+        document.getElementById("page_name_ob")?.value !== "szko_term_os_adm") return;
+    const biblioteka = globalThis.jQuery;
+    if (!biblioteka?.fn?.chosen || !biblioteka(pole).data("chosen")) return;
+    biblioteka(pole).trigger("chosen:updated").trigger("liszt:updated");
+  });
   const definicje = [
     { nazwa: "params[szab1]", wartosc: "7" },
     { nazwa: "params[szab2]", wartosc: "13" }

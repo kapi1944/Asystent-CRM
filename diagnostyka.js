@@ -5,6 +5,7 @@
   const slownik = new Map([
     ...asystent.polaZgloszenia.flatMap(pole => [pole.etykieta, ...pole.okreslenia]),
     "Imię", "Nazwisko", "Klient", "Uczestnicy", "Lista uczestników", "Lista klientów", "Lista szkoleń",
+    "Opcje", "Hotel", "Firma / Odbiorca", "Stan.", "Kier.", "Mat.", "Kontakt", "Status",
     "Strona główna", "Dodaj nowego klienta", "Zweryfikuj NIP odbiorcy", "Dodaj szkolenie – Z", "Dodaj nowe szkolenie",
     "Dodaj", "Szukaj", "Zapisz", "Anuluj", "Edytuj", "Usuń", "Import", "Wyszukaj", "Wyszukiwanie szkolenia",
     "Tak", "Nie", "Typ", "Zgoda", "Otwarte", "Zamknięte", "Wybierz", "Pracownik", "Akcje",
@@ -15,7 +16,7 @@
     const stale = new Set(["cmr", "wavepanel", "szkolenie", "szkolenia", "uczestnik", "uczestnicy", "klient", "klienci", "edycja", "dodaj", "lista", "import", "nip", "index.php"]);
     return sciezka.split("/").map(czesc => !czesc || stale.has(czesc.toLowerCase()) ? czesc : "<ID>").join("/");
   }
-  function generujRaport(dokument, adres, obserwator = {}) {
+  function generujRaport(dokument, adres, obserwator = {}, stanOperacyjny = {}) {
     const oznaczenia = new Map();
     // To słownik redakcji, nie selektory ani potwierdzona mapa CRM.
     const techniczne = new Set(["id", "imie", "nazwisko", "imie_nazwisko", "firma", "klient", "nip", "email", "telefon", "ulica", "miasto", "kod", "typ", "termin_od", "termin_do", "tytul", "uwagi", "zgoda", "lista", "formularz", "form-control", "form-group", "form-label", "form-select", "form-check", "btn", "btn-primary", "btn-secondary", "btn-success", "btn-danger", "table", "table-striped", "table-bordered", "table-hover", "table-responsive", "active", "disabled", "hidden", "row", "col", "container", "nav", "navbar", "nav-link"]);
@@ -52,14 +53,29 @@
       tekst: ["BUTTON", "A"].includes(pole.tagName) ? tekstInterfejsu(pole.textContent) : "<REDACTED>",
       opcje: pole.tagName === "SELECT" ? [...pole.options].slice(0, 100).map((opcja, indeks) => ({ indeks, tekst: tekstInterfejsu(opcja.textContent) })) : undefined
     }));
+    const opisyOdczytu = asystent.znajdzTabele();
     const tabele = [...dokument.querySelectorAll("table")].map((tabela, indeks) => {
+      const opisOdczytu = opisyOdczytu.find(opis => opis.tabela === tabela);
+      let odczyt = { adapter: "siatka-uczestnikow", wynik: "wymaga-mapowania", powod: "Brak jednoznacznych kolumn Imię i Nazwisko." };
+      if (opisOdczytu?.mapowanie["imię"] >= 0 && opisOdczytu.mapowanie.nazwisko >= 0) {
+        try {
+          const osoby = asystent.odczytajUczestnikow(opisOdczytu, opisOdczytu.mapowanie["imię"], opisOdczytu.mapowanie.nazwisko, true);
+          odczyt = { adapter: "siatka-uczestnikow", wynik: "odczytano", liczba: osoby.length, powod: "" };
+        } catch (blad) {
+          odczyt.wynik = opisOdczytu.bladSiatki ? "blad-siatki" : blad.wymagaMapowania ? "wymaga-mapowania" : "blad-danych";
+          odczyt.powod = opisOdczytu.bladSiatki ? "Nakładające się komórki." : blad.wymagaMapowania ? "Brak lub scalenie komórek osoby." : "Nie udało się jednoznacznie odczytać rekordu.";
+        }
+      }
+      odczyt.mapowanie = Object.fromEntries(Object.entries(opisOdczytu?.mapowanie || {}).map(([pole, indeks]) => [pole, indeks >= 0 ? indeks + 1 : null]));
+      odczyt.naglowki = opisOdczytu?.kolumny.map(tekstInterfejsu) || [];
+      odczyt.typ = opisOdczytu?.uczestnicy ? "uczestnicy" : "nierozpoznany";
       const wiersze = [...tabela.rows].filter(wiersz => wiersz.closest("table") === tabela);
       const naglowki = wiersze.filter(wiersz => wiersz.closest("thead") || [...wiersz.cells].some(komorka => komorka.tagName === "TH"));
       const kolumny = naglowki.map(wiersz => [...wiersz.cells].map((komorka, kolumna) => ({ kolumna: kolumna + 1, tekst: tekstInterfejsu(komorka.textContent), colSpan: komorka.colSpan, rowSpan: komorka.rowSpan })));
       const nazwy = kolumny.flat().map(opis => normalizuj(opis.tekst));
       const rola = nazwy.includes("imię i nazwisko") || (nazwy.includes("imię") && nazwy.includes("nazwisko")) ? "lista uczestników" : nazwy.includes("nip") && nazwy.includes("firma") ? "lista klientów" : nazwy.includes("tytuł szkolenia") && nazwy.includes("termin od") ? "lista szkoleń" : "nierozpoznana";
       const przyklad = wiersze.find(wiersz => !naglowki.includes(wiersz));
-      return { indeks, ...atrybuty(tabela), rola, podstawaRoli: "Wyłącznie nagłówki; hipoteza do potwierdzenia", liczbaWierszy: wiersze.length,
+      return { indeks, ...atrybuty(tabela), odczyt, rola, podstawaRoli: "Wyłącznie nagłówki; hipoteza do potwierdzenia", liczbaWierszy: wiersze.length,
         liczbaKolumn: Math.max(0, ...wiersze.map(wiersz => [...wiersz.cells].reduce((suma, komorka) => suma + komorka.colSpan, 0))),
         naglowki: kolumny, przykladowyWiersz: przyklad ? { liczbaKomorek: przyklad.cells.length, komorki: [...przyklad.cells].map((komorka, kolumna) => ({ kolumna: kolumna + 1, colSpan: komorka.colSpan, rowSpan: komorka.rowSpan, ...struktura(komorka) })) } : null,
         kontrolki: kontrolki(tabela) };
@@ -86,7 +102,7 @@
     const celeNawigacji = ["Strona główna", "Dodaj nowego klienta", "Zweryfikuj NIP odbiorcy", "Dodaj szkolenie – Z", "Dodaj nowe szkolenie"].map(tekst => ({
       tekst, kandydaci: nawigacja.filter(opis => opis.tekst === tekst), kryterium: "Dokładny tekst interfejsu; wymaga potwierdzenia na CRM"
     }));
-    return { wersja: 1, pathname: maskujSciezke(new URL(adres).pathname), widok: naglowki.filter(tekst => tekst !== "<REDACTED>").join(" / ") || "nierozpoznany",
+    return { wersja: 1, stanOperacyjny: asystent.generujRaportSerwisowy(stanOperacyjny, stanOperacyjny.zdarzenia || []), pathname: maskujSciezke(new URL(adres).pathname), widok: naglowki.filter(tekst => tekst !== "<REDACTED>").join(" / ") || "nierozpoznany",
       obserwator: { aktywny: obserwator.aktywny === true, liczbaPartii: Number(obserwator.liczbaPartii) || 0, opoznienieMs: 300 },
       liczbaTabel: tabele.length, tabele, paskiPodTabelami, formularze, kontrolki: kontrolki(dokument), nawigacja, celeNawigacji,
       ograniczenia: "Nieznane teksty i id/class/name spoza słownika technicznego są redagowane. Oznaczenia atrybutów są spójne tylko wewnątrz raportu. Bez query, hash, wartości pól i wartości opcji select oraz HTML. Struktura: 3 poziomy, 20 dzieci; kontrolki: 300, opcje: 100. Tylko bieżący dokument, bez iframe i Shadow DOM CRM." };

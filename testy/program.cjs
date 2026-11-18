@@ -12,7 +12,7 @@ const katalog = sciezka.resolve(__dirname, "..");
     const bledy = []; strona.on("pageerror", blad => bledy.push(blad.message));
     await strona.route("**/*", trasa => {
       const nazwa = new URL(trasa.request().url()).pathname.split("/").pop();
-      const lokalny = ["program-generator.html", "program-generator.css", "program-generator.js", "program-parser.js"].includes(nazwa);
+      const lokalny = ["program-generator.html", "program-generator.css", "program-generator.js", "program-parser.js", "system-wizualny.css"].includes(nazwa);
       trasa.fulfill({ contentType: lokalny ? nazwa.endsWith("css") ? "text/css" : nazwa.endsWith("js") ? "application/javascript" : "text/html" : "text/html",
         body: lokalny ? pliki.readFileSync(sciezka.join(katalog, nazwa), "utf8") : "<!doctype html><h1>Neutralny test panelu</h1>" });
     });
@@ -23,11 +23,14 @@ const katalog = sciezka.resolve(__dirname, "..");
       } } };
     });
     const uruchom = async () => {
-      for (const nazwa of ["uczestnicy.js", "zgloszenia.js", "dom.js", "diagnostyka.js", "dokumenty.js", "panel.js"]) await strona.addScriptTag({ path: sciezka.join(katalog, nazwa) });
+      await require("./style.cjs")(strona);
+      for (const nazwa of ["slowniki-pesel-dane.js", "slowniki-pesel.js", "uczestnicy.js", "statusy.js", "zgloszenia.js", "dom.js", "diagnostyka.js", "dokumenty.js", "panel.js"]) await strona.addScriptTag({ path: sciezka.join(katalog, nazwa) });
       await strona.locator("#asystent-crm-panel").waitFor();
     };
     await strona.goto("https://crm-semper.pl/cmr/wavepanel/"); await uruchom();
     const panel = strona.locator("#asystent-crm-panel");
+    await panel.locator("summary").filter({ hasText: "Historia i ustawienia" }).click();
+    await panel.locator("#tryb-interfejsu").selectOption("zaawansowany");
     await panel.locator("#dokumenty > summary").click();
     sprawdz.equal(await panel.locator(".druki button").count(), 0);
     sprawdz.equal(await panel.locator("#generator").count(), 0);

@@ -1,0 +1,44 @@
+#logo2.asystent-logo-crm-oryginal { opacity: 0 !important; }
+#asystent-logo-crm {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  box-sizing: border-box;
+}
+#asystent-logo-crm[hidden] { display: none; }
+#asystent-logo-crm .asystent-logo-crm-tresc,
+.asystent-logo-crm-podglad {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 50px;
+  flex: none;
+  white-space: nowrap;
+  font-family: 'Courier New', monospace;
+  font-size: 42px;
+  font-weight: bold;
+  line-height: 1;
+  transform-origin: left center;
+}
+#asystent-logo-crm .asystent-logo-crm-crm,
+.asystent-logo-crm-podglad .asystent-logo-crm-crm {
+  color: #7abb41;
+  font-size: 48px;
+  font-weight: 900;
+  letter-spacing: .8px;
+}
+#asystent-logo-crm .asystent-logo-crm-nazwa,
+.asystent-logo-crm-podglad .asystent-logo-crm-nazwa {
+  color: #9a9a9a;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: .9px;
+}
+#asystent-logo-crm .asystent-logo-crm-ikona,
+.asystent-logo-crm-podglad .asystent-logo-crm-ikona { font-size: 36px; }

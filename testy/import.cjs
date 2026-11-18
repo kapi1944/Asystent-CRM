@@ -24,7 +24,8 @@ const { chromium: silnik } = require(process.env.ASYSTENT_PLAYWRIGHT || "playwri
         }, 35);
       };
     });
-    for (const nazwa of ["uczestnicy.js", "zgloszenia.js", "dom.js", "diagnostyka.js", "dokumenty.js", "panel.js"]) await strona.addScriptTag({ path: sciezka.resolve(__dirname, "..", nazwa) });
+    await require("./style.cjs")(strona);
+    for (const nazwa of ["slowniki-pesel-dane.js", "slowniki-pesel.js", "uczestnicy.js", "statusy.js", "zgloszenia.js", "dom.js", "diagnostyka.js", "dokumenty.js", "panel.js"]) await strona.addScriptTag({ path: sciezka.resolve(__dirname, "..", nazwa) });
     const panel = strona.locator("#asystent-crm-panel");
     sprawdz.equal(await panel.locator("#akcje-uczestnikow").isVisible(), false);
     await panel.locator("#ustawienia-uczestnikow > summary").click();
@@ -42,7 +43,7 @@ const { chromium: silnik } = require(process.env.ASYSTENT_PLAYWRIGHT || "playwri
     await panel.locator("#faktyczna").fill("Kowalski Jan\nNowak Anna\nWiśniewski Piotr\nKaczmarek Maria");
     await panel.locator("#analizuj-liste").click();
     const stany = await panel.locator("#podglad-importu tr td:nth-child(6)").allTextContents();
-    sprawdz.deepEqual(stany, ["= JUŻ ISTNIEJE W CRM", "= JUŻ ISTNIEJE W CRM", "✓ GOTOWY", "✓ GOTOWY"]);
+    sprawdz.deepEqual(stany, ["= Już w CRM", "= Już w CRM", "✓ Gotowy", "✓ Gotowy"]);
     await panel.getByText("Ustawienia dodawania uczestników", { exact: true }).click();
     await panel.locator("#odczytaj-dodaj").click();
     await panel.locator("#przycisk-dodaj").selectOption("0");
@@ -64,7 +65,7 @@ const { chromium: silnik } = require(process.env.ASYSTENT_PLAYWRIGHT || "playwri
     sprawdz.equal(await drugi.textContent(), stanDrugiego);
     sprawdz.equal(await panel.locator("#wynik").textContent(), "");
     sprawdz.equal(await panel.locator("#dodaj-brakujacych").isVisible(), false);
-    sprawdz.match(await pierwszy.locator("td").nth(5).textContent(), /JUŻ ISTNIEJE W CRM/);
+    sprawdz.match(await pierwszy.locator("td").nth(5).textContent(), /Już w CRM/);
     await zamiana.click();
     sprawdz.equal(await pierwszy.getByLabel("Imię — rekord 1", { exact: true }).inputValue(), "Jan");
     sprawdz.equal(await pierwszy.getByLabel("Nazwisko — rekord 1", { exact: true }).inputValue(), "Kowalski");
@@ -97,7 +98,7 @@ const { chromium: silnik } = require(process.env.ASYSTENT_PLAYWRIGHT || "playwri
     await panel.locator("#zamien-wszystkie").click();
     sprawdz.equal(await wierszePodgladu.nth(1).getByLabel("Imię — rekord 1", { exact: true }).inputValue(), "Marek");
     await wierszePodgladu.nth(2).getByRole("button", { name: "To ta sama osoba" }).click();
-    sprawdz.match(await wierszePodgladu.nth(2).textContent(), /JUŻ ISTNIEJE/);
+    sprawdz.match(await wierszePodgladu.nth(2).textContent(), /Już w CRM/);
     await wierszePodgladu.nth(3).getByRole("button", { name: "Pomiń" }).click();
     await panel.locator("#faktyczna").fill("Tomasz Testowy\nEwa Druga");
     await panel.locator("#analizuj-liste").click();
@@ -146,7 +147,7 @@ const { chromium: silnik } = require(process.env.ASYSTENT_PLAYWRIGHT || "playwri
     await imie.press("Enter");
     sprawdz.equal(await imie.inputValue(), "Ewa Maria");
     sprawdz.equal(await panel.locator("#wynik").textContent(), "");
-    sprawdz.match(await pierwszy.locator("td").nth(5).textContent(), /GOTOWY/);
+    sprawdz.match(await pierwszy.locator("td").nth(5).textContent(), /Gotowy/);
     await nazwisko.fill("Nowak-Kołacz");
     await email.click();
     await strona.waitForTimeout(30);
@@ -154,11 +155,11 @@ const { chromium: silnik } = require(process.env.ASYSTENT_PLAYWRIGHT || "playwri
     sprawdz.equal(await email.evaluate(pole => pole.getRootNode().activeElement === pole), true, "blur zachowuje fokus kolejnego pola");
     await email.fill("bledny-email");
     await email.press("Enter");
-    sprawdz.match(await pierwszy.locator("td").nth(5).textContent(), /SPRAWDŹ DANE/);
+    sprawdz.match(await pierwszy.locator("td").nth(5).textContent(), /Sprawdź/);
     await email.fill("ewa@example.pl");
     await panel.locator("#faktyczna").click();
     await strona.waitForTimeout(30);
-    sprawdz.match(await pierwszy.locator("td").nth(5).textContent(), /GOTOWY/);
+    sprawdz.match(await pierwszy.locator("td").nth(5).textContent(), /Gotowy/);
     await imie.fill("Joanna Maria");
     await zamiana.click();
     sprawdz.equal(await imie.inputValue(), "Nowak-Kołacz", "kliknięcie zamiany zatwierdza bieżącą edycję");

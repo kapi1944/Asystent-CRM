@@ -14,12 +14,14 @@ const katalog = sciezka.resolve(__dirname, "..");
     strona.on("pageerror", blad => bledy.push(blad.message));
     await strona.route("**/*", trasa => {
       const adres = new URL(trasa.request().url());
-      const plik = sciezka.resolve(katalog, "." + decodeURIComponent(adres.pathname));
+      const plik = sciezka.resolve(katalog, adres.pathname === "/cmr/wavepanel/szko.php" ? "testy/kalendarz.html" : "." + decodeURIComponent(adres.pathname));
       if (plik.startsWith(katalog + sciezka.sep) && pliki.existsSync(plik)) {
-        trasa.fulfill({ body: pliki.readFileSync(plik), contentType: plik.endsWith(".js") ? "text/javascript" : plik.endsWith(".css") ? "text/css" : "text/html" });
+        const zawartosc = pliki.readFileSync(plik);
+        trasa.fulfill({ body: adres.pathname === "/cmr/wavepanel/szko.php" ? zawartosc.toString().replace('<meta charset="utf-8">', '<meta charset="utf-8"><base href="http://lokalny.test/testy/">') : zawartosc, contentType: plik.endsWith(".js") ? "text/javascript" : plik.endsWith(".css") ? "text/css" : "text/html" });
       } else trasa.abort();
     });
-    await strona.goto("http://lokalny.test/testy/kalendarz.html");
+    // Adapter CRM uruchamia się wyłącznie w zakresie stron zadeklarowanym w manifeście.
+    await strona.goto("http://lokalny.test/cmr/wavepanel/szko.php");
     const oknoKalendarza = strona.locator("#ui-datepicker-div");
     const poleOd = strona.locator("#lokalny-od");
     const poleDo = strona.locator("#lokalny-do");
@@ -33,7 +35,7 @@ const katalog = sciezka.resolve(__dirname, "..");
       const obszar = await oknoKalendarza.boundingBox();
       const wejscie = await pole.boundingBox();
       const ekran = strona.viewportSize();
-      sprawdz.ok(obszar.x >= 7 && obszar.x + obszar.width <= ekran.width - 7);
+      sprawdz.ok(obszar.x >= 7 && obszar.x + obszar.width <= ekran.width - 7, JSON.stringify({ obszar, ekran, styl: await oknoKalendarza.getAttribute("style"), uklad: await oknoKalendarza.getAttribute("data-asystent-uklad") }));
       sprawdz.ok(obszar.y >= 0 && obszar.y + obszar.height <= ekran.height);
       sprawdz.ok(obszar.y >= wejscie.y + wejscie.height || obszar.y + obszar.height <= wejscie.y,
         JSON.stringify({ obszar, wejscie, styl: await oknoKalendarza.getAttribute("style") }));
@@ -195,6 +197,7 @@ const katalog = sciezka.resolve(__dirname, "..");
       .replace('id="formularz"', 'id="forma"')
       .replace('<label>Termin od <input id="lokalny-od" autocomplete="off" autofocus>', '<label id="picker1">Termin od <input id="adm_czas" name="params[czas1]" type="text" autocomplete="off">')
       .replace('<label>Termin do <input id="lokalny-do" autocomplete="off">', '<label id="picker2">Termin od <input id="adm_czas1" name="params[czas2]" type="text" autocomplete="off">') + `<script>
+        document.dispatchEvent(new CustomEvent("asystent-kalendarz-konfiguracja", { detail: JSON.stringify(AsystentKonfiguracjaKalendarza.normalizujKonfiguracje()) }));
         jQuery.datepicker.setDefaults({ dateFormat: "yy-mm-dd" });
         jQuery(document).on("focusin", "#picker1", () => jQuery("#adm_czas").datepicker());
         jQuery(document).on("focusin", "#picker2", () => jQuery("#adm_czas1").datepicker());
@@ -224,7 +227,103 @@ const katalog = sciezka.resolve(__dirname, "..");
     sprawdz.equal(await strona.evaluate(() => !!jQuery.data(document.getElementById("adm_czas"), "datepicker")), false);
     sprawdz.equal(await terminDo.inputValue(), "");
     console.log("OK: potwierdzone mapowanie CRM, leniwa inicjalizacja, Termin do otwierany jako pierwszy, change i brak samootwierania");
+    await terminDo.press("Escape");
+    const ustawKonfiguracje = konfiguracja => strona.evaluate(zapis => {
+      document.dispatchEvent(new CustomEvent("asystent-kalendarz-konfiguracja", { detail: JSON.stringify(AsystentKonfiguracjaKalendarza.normalizujKonfiguracje(zapis)) }));
+    }, konfiguracja);
+    // Ten sam zestaw ustawień w wyszukiwarce oraz formularzach dodawania i edycji.
+    for (const adres of ["szko.php", "szko_term_adm.php?opc=add", "szko_term_adm.php?opc=edit"]) {
+      await strona.goto("http://lokalny.test/cmr/wavepanel/" + adres);
+      const wyszukiwarka = adres === "szko.php";
+      const pole = strona.locator(wyszukiwarka ? "#lokalny-do" : "#adm_czas1");
+      await pole.fill("2026-12-19");
+      await pole.press("Tab");
+      await strona.evaluate(() => {
+        const pole = document.querySelector("#adm_czas1, #lokalny-do");
+        window.oryginalnaInstancja = jQuery.data(pole, "datepicker");
+      });
+      for (const liczbaMiesiecy of [1, 2, 3]) for (const uklad of ["poziomy", "pionowy"]) {
+        await ustawKonfiguracje({ liczbaMiesiecy, uklad });
+        for (const szerokosc of [320, 370, 700, 1024]) {
+          await strona.setViewportSize({ width: szerokosc, height: 720 });
+          await pole.click();
+          sprawdz.equal(await oknoKalendarza.locator(".ui-datepicker-month").count(), liczbaMiesiecy);
+          sprawdz.deepEqual(await oknoKalendarza.locator(".ui-datepicker-year").allTextContents(), ["2026", "2027", "2027"].slice(0, liczbaMiesiecy));
+          await sprawdzPozycje(pole);
+          if (liczbaMiesiecy > 1) {
+            const obszary = await oknoKalendarza.locator(".ui-datepicker-group").evaluateAll(grupy => grupy.map(grupa => grupa.getBoundingClientRect().toJSON()));
+            for (let numer = 1; numer < obszary.length; numer++) sprawdz.ok(uklad === "poziomy" ? obszary[numer].left >= obszary[numer - 1].right : obszary[numer].top >= obszary[numer - 1].bottom);
+          }
+          await strona.screenshot({ path: sciezka.join(__dirname, `kalendarz-${wyszukiwarka ? "wyszukiwarka" : adres.includes("edit") ? "edycja" : "formularz"}-${liczbaMiesiecy}-${uklad}-${szerokosc}.png`) });
+          await pole.press("Escape");
+          sprawdz.equal(await pole.inputValue(), "2026-12-19");
+        }
+      }
+      await ustawKonfiguracje({ tryb: "klasyczny", liczbaMiesiecy: 3, uklad: "pionowy" });
+      const klasyczny = await strona.evaluate(() => {
+        const pole = document.querySelector("#adm_czas1, #lokalny-do");
+        const instancja = jQuery.data(pole, "datepicker");
+        return { taSama: instancja === window.oryginalnaInstancja, adapter: !!jQuery.data(pole, "asystentKalendarz"),
+          miesiace: jQuery(pole).datepicker("option", "numberOfMonths"), otwieranie: jQuery(pole).datepicker("option", "showOn") };
+      });
+      sprawdz.deepEqual(klasyczny, { taSama: true, adapter: false, miesiace: 1, otwieranie: "focus" });
+      await pole.press("Tab");
+      await pole.click();
+      sprawdz.equal(await oknoKalendarza.isVisible(), true);
+      await oknoKalendarza.evaluate(wezel => new Promise(zakoncz => jQuery(wezel).promise().done(() => zakoncz())));
+      await strona.screenshot({ path: sciezka.join(__dirname, `kalendarz-klasyczny-${wyszukiwarka ? "wyszukiwarka" : adres.includes("edit") ? "edycja" : "formularz"}.png`) });
+      await pole.press("Escape");
+      await ustawKonfiguracje({ lokalizacje: { wyszukiwarkaSzkolen: false, terminDo: false } });
+      sprawdz.equal(await pole.evaluate(pole => !!jQuery.data(pole, "asystentKalendarz")), false);
+      await ustawKonfiguracje({ liczbaMiesiecy: 3, uklad: "pionowy" });
+      await pole.click();
+      await ustawKonfiguracje({ liczbaMiesiecy: 1 });
+      sprawdz.equal(await oknoKalendarza.locator(".ui-datepicker-month").count(), 3);
+      await pole.press("Escape"); await pole.click();
+      sprawdz.equal(await oknoKalendarza.locator(".ui-datepicker-month").count(), 1);
+      await pole.press("Escape");
+      await strona.evaluate(() => { AsystentKalendarzCRM.odlacz(); AsystentKalendarzCRM.odlacz(); AsystentKalendarzCRM.uruchom(); AsystentKalendarzCRM.uruchom(); });
+      await pole.click();
+      sprawdz.equal(await oknoKalendarza.locator(".ui-datepicker-month").count(), 1);
+      await pole.press("Escape");
+    }
+    console.log("OK: 72 konfiguracje widoku/układu/szerokości, zmiana bez reload, klasyczny, wyłączone lokalizacje, odłączenie i ponowne podłączenie");
+    const przywracanie = await strona.evaluate(() => {
+      const pole = document.createElement("input");
+      const alternatywne = document.createElement("input");
+      alternatywne.id = "test-przywracanie-alt";
+      document.body.append(pole, alternatywne);
+      const przedOtwarciem = () => ({ defaultDate: new Date(2026, 11, 1) });
+      const ocenianie = () => [false, "oryginalna", "Opis CRM"];
+      const zamkniecie = () => {};
+      const wybor = () => {};
+      const zmianaMiesiaca = () => {};
+      const oryginalne = { numberOfMonths: [1, 3], showCurrentAtPos: 1, stepMonths: 2, showOn: "both", showAnim: "fadeIn",
+        beforeShow: przedOtwarciem, beforeShowDay: ocenianie, onClose: zamkniecie, onSelect: wybor, onChangeMonthYear: zmianaMiesiaca,
+        defaultDate: new Date(2026, 11, 1), minDate: new Date(2026, 0, 1), dateFormat: "dd.mm.yy", altField: "#test-przywracanie-alt" };
+      jQuery(pole).datepicker(oryginalne);
+      const instancja = jQuery.data(pole, "datepicker");
+      const przycisk = instancja.trigger[0];
+      let wywolania = 0;
+      jQuery(przycisk).on("wlasneCRM", () => wywolania++);
+      pole.value = "19.12.2026"; alternatywne.value = "Zachowaj";
+      const stan = AsystentKalendarz.podlaczKalendarz(jQuery, pole);
+      const tenSam = AsystentKalendarz.podlaczKalendarz(jQuery, pole) === stan;
+      const kopia = jQuery(pole).clone(true, true)[0];
+      const odrzuconoKopie = AsystentKalendarz.podlaczKalendarz(jQuery, kopia) === null;
+      stan.odlacz(); stan.odlacz();
+      jQuery(przycisk).trigger("wlasneCRM");
+      const wynik = { tenSam, odrzuconoKopie, zachowaneOpcje: Object.entries(oryginalne).every(([nazwa, wartosc]) => jQuery(pole).datepicker("option", nazwa) === wartosc),
+        zachowanaInstancja: instancja === jQuery.data(pole, "datepicker"), zachowanyPrzycisk: instancja.trigger[0] === przycisk, wywolania,
+        wartosc: pole.value, alternatywna: alternatywne.value, klasa: pole.classList.contains("asystent-crm-pole-kalendarza") };
+      pole.remove(); alternatywne.remove();
+      return wynik;
+    });
+    sprawdz.deepEqual(przywracanie, { tenSam: true, odrzuconoKopie: true, zachowaneOpcje: true, zachowanaInstancja: true, zachowanyPrzycisk: true,
+      wywolania: 1, wartosc: "19.12.2026", alternatywna: "Zachowaj", klasa: false });
+    console.log("OK: przywracanie dokładnych opcji i callbacków CRM, formatu, instancji, przycisku z handlerem i altField; idempotencja");
     sprawdz.deepEqual(bledy, []);
     console.log("OK: nad/pod polem, prawa/dolna krawędź, scroll, resize i wąski viewport; brak błędów JS");
   } finally { await przegladarka.close(); }
 })().catch(blad => { console.error(blad); process.exitCode = 1; });
+

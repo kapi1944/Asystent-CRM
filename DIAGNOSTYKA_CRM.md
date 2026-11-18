@@ -3,7 +3,7 @@
 ## Włączenie i zebranie raportu
 
 1. W `chrome://extensions` przeładuj istniejące rozszerzenie (lub wybierz **Załaduj rozpakowane** i ten katalog). Odśwież CRM. Wyłącz poprzedniego Pomagiera na czas weryfikacji.
-2. W panelu rozwiń **Historia i ustawienia** i zaznacz **Tryb diagnostyczny**. Ustawienie jest zapisywane w `chrome.storage.local`. Sekcja **Diagnostyka CRM** pojawia się tylko po włączeniu tej opcji. Logowanie diagnostyczne to osobny, opcjonalny przełącznik.
+2. W panelu rozwiń **Historia i ustawienia**, wybierz widoczność **Zaawansowany** i zaznacz **Tryb diagnostyczny**. Ustawienie jest zapisywane w `chrome.storage.local`. Sekcja **Diagnostyka CRM** pojawia się tylko po włączeniu tej opcji. Logowanie diagnostyczne to osobny, opcjonalny przełącznik. Do zwykłego zgłoszenia problemu wystarczy **Konfiguracja / Zgłoś problem** z bezpiecznym raportem F3.
 3. Otwórz kolejny widok z checklisty. Poczekaj, aż CRM zakończy ładowanie tabel i formularzy; otwórz potrzebną zakładkę lub okno formularza.
 4. Kliknij **Analizuj bieżący widok**. Sekcja pokaże rozpoznany widok, zamaskowany pathname, liczbę tabel, formularzy i kontrolek oraz stan MutationObserver. Nagłówki i szczegóły są w polu raportu JSON.
 5. Kliknij **Kopiuj raport diagnostyczny**. Gdy schowek jest zablokowany, raport zostanie zaznaczony; naciśnij Ctrl+C. Możesz wkleić JSON do lokalnego pliku. Nie potrzeba dodatkowego uprawnienia schowka ani pobierania.

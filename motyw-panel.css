@@ -1,0 +1,34 @@
+/* Arkusz jest ładowany osobno wewnątrz Shadow DOM obu paneli. */
+@media screen {
+  :root[data-asystent-panel-motyw="dark-emerald"], :host([data-asystent-panel-motyw="dark-emerald"]) {
+    --kolor-glowny: var(--emerald-accent);
+    --kolor-glowny-ciemny: var(--emerald-link);
+    --tlo: var(--emerald-bg);
+    --tlo-karty: var(--emerald-surface);
+    --tlo-delikatne: var(--emerald-surface-alt);
+    --tekst: var(--emerald-text);
+    --tekst-pomocniczy: var(--emerald-text-muted);
+    --obramowanie: var(--emerald-border);
+    --obramowanie-pola: var(--emerald-border);
+    --sukces: var(--emerald-success);
+    --sukces-tlo: var(--emerald-success-bg);
+    --ostrzezenie: var(--emerald-warning);
+    --ostrzezenie-tlo: var(--emerald-warning-bg);
+    --ostrzezenie-akcent: var(--emerald-warning);
+    --blad: var(--emerald-error);
+    --blad-tlo: var(--emerald-error-bg);
+    --informacja: var(--emerald-info);
+    --informacja-tlo: var(--emerald-info-bg);
+    color-scheme: dark !important;
+  }
+  :is(:root[data-asystent-panel-motyw="dark-emerald"], :host([data-asystent-panel-motyw="dark-emerald"])) button.glowny:hover:not(:disabled) {
+    background: var(--emerald-selected); border-color: var(--emerald-focus);
+  }
+  :is(:root[data-asystent-panel-motyw="dark-emerald"], :host([data-asystent-panel-motyw="dark-emerald"])) button.glowny { border-color: var(--emerald-focus); }
+  :is(:root[data-asystent-panel-motyw="dark-emerald"], :host([data-asystent-panel-motyw="dark-emerald"])) header button:hover:not(:disabled) { background: var(--emerald-hover) !important; }
+  :is(:root[data-asystent-panel-motyw="dark-emerald"], :host([data-asystent-panel-motyw="dark-emerald"])) button.niebezpieczny:hover:not(:disabled) { background: var(--emerald-error-bg); }
+  :is(:root[data-asystent-panel-motyw="dark-emerald"], :host([data-asystent-panel-motyw="dark-emerald"])) :is(.zakladki, .segmenty) button[aria-pressed=true] { background: var(--emerald-selected); border-color: var(--emerald-focus); text-decoration: underline; }
+  :is(:root[data-asystent-panel-motyw="dark-emerald"], :host([data-asystent-panel-motyw="dark-emerald"])) .znak-marki { color: var(--emerald-success); }
+  :is(:root[data-asystent-panel-motyw="dark-emerald"], :host([data-asystent-panel-motyw="dark-emerald"])) :is(input[type=checkbox], input[type=radio]) { accent-color: var(--emerald-focus); }
+  :is(:root[data-asystent-panel-motyw="dark-emerald"], :host([data-asystent-panel-motyw="dark-emerald"])) :is(.ustawienia-ikona, .panel-boczny-ikona):hover:not(:disabled) { background: var(--emerald-hover) !important; }
+}

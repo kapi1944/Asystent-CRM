@@ -34,7 +34,8 @@ const { chromium: silnik } = require(process.env.ASYSTENT_PLAYWRIGHT || "playwri
         przycisk.hidden = true; wiersz.after(nowy);
       });
     });
-    for (const nazwa of ["uczestnicy.js", "zgloszenia.js", "dom.js", "diagnostyka.js", "dokumenty.js", "panel.js"]) await strona.addScriptTag({ path: sciezka.resolve(__dirname, "..", nazwa) });
+    await require("./style.cjs")(strona);
+    for (const nazwa of ["slowniki-pesel-dane.js", "slowniki-pesel.js", "uczestnicy.js", "statusy.js", "zgloszenia.js", "dom.js", "diagnostyka.js", "dokumenty.js", "panel.js"]) await strona.addScriptTag({ path: sciezka.resolve(__dirname, "..", nazwa) });
     const panel = strona.locator("#asystent-crm-panel");
     await strona.waitForFunction(() => document.querySelector("#asystent-crm-panel").shadowRoot.querySelector("#tabela").value === "3");
     sprawdz.equal(await panel.locator("#nazwa").inputValue(), "1");
@@ -46,8 +47,8 @@ const { chromium: silnik } = require(process.env.ASYSTENT_PLAYWRIGHT || "playwri
     await panel.locator("#faktyczna").fill("Adamczyk Katarzyna; Wójcicki Arkadiusz; Maślany Sylwia; Balon Anna,; Kamińska- Kołacz Izabela,; Sarnik Piotr;");
     await panel.locator("#analizuj-liste").click();
     sprawdz.ok(!(await panel.locator("#podglad-importu").textContent()).includes("Import wymaga wybranej tabeli"));
-    sprawdz.match(await panel.locator("#podglad-importu").textContent(), /Formularz CRM rozpoznany automatycznie ✓/);
-    sprawdz.deepEqual(await panel.locator("#podglad-importu tr td:nth-child(6)").allTextContents(), Array(6).fill("✓ GOTOWY"));
+    sprawdz.equal(await panel.locator('#podglad-importu [data-status-kod="CRM_FORM_RECOGNIZED"]').getAttribute("data-status-typ"), "SUCCESS");
+    sprawdz.deepEqual(await panel.locator("#podglad-importu tr td:nth-child(6)").allTextContents(), Array(6).fill("✓ Gotowy"));
     sprawdz.deepEqual(await panel.locator("#podglad-importu tr td:first-child").allTextContents(), ["1", "2", "3", "4", "5", "6"]);
     await panel.locator("#dodaj-hurtowo").click();
     await strona.waitForFunction(() => document.querySelector("#asystent-crm-panel").shadowRoot.querySelector("#postep-importu").textContent.startsWith("Dodano 6"));

@@ -93,3 +93,32 @@ input.asystent-crm-pole-kalendarza + button.ui-datepicker-trigger:focus-visible 
   border: 1px solid #93b781;
   opacity: 1;
 }
+/* Układ dotyczy wyłącznie aktywnego popupu Asystenta. */
+#ui-datepicker-div.asystent-crm-kalendarz[data-asystent-uklad="pionowy"] { width: calc(17em + 10px) !important; }
+#ui-datepicker-div.asystent-crm-kalendarz[data-asystent-uklad="pionowy"] .ui-datepicker-group {
+  float: none;
+  width: 100%;
+  margin-bottom: 8px;
+}
+/* Wąski ekran przewija zawartość, zachowując wybraną orientację. */
+#ui-datepicker-div.asystent-crm-kalendarz { min-width: 0; }
+#ui-datepicker-div.asystent-crm-kalendarz[data-asystent-uklad="poziomy"] .ui-datepicker-group { width: 17em; float: left; }
+#ui-datepicker-div.asystent-crm-kalendarz[data-asystent-uklad="poziomy"] .ui-datepicker-row-break { clear: both; }
+#ui-datepicker-div.asystent-crm-kalendarz[data-asystent-uklad="poziomy"].ui-datepicker-multi {
+  display: grid !important;
+  grid-template-columns: repeat(var(--asystent-kolumny, 2), 17em);
+  width: calc(var(--asystent-kolumny, 2) * 17em + 10px) !important;
+}
+#ui-datepicker-div.asystent-crm-kalendarz[data-asystent-miesiace="3"] { --asystent-kolumny: 3; }
+#ui-datepicker-div.asystent-crm-kalendarz[data-asystent-uklad="poziomy"] .ui-datepicker-row-break { display: none; }
+#ui-datepicker-div.asystent-crm-kalendarz .ui-datepicker-buttonpane { grid-column: 1 / -1; }
+#ui-datepicker-div.asystent-crm-kalendarz[data-asystent-uklad="poziomy"].ui-datepicker-multi::before,
+#ui-datepicker-div.asystent-crm-kalendarz[data-asystent-uklad="poziomy"].ui-datepicker-multi::after { display: none; }
+#ui-datepicker-div.asystent-crm-kalendarz .ui-datepicker-prev::before,
+#ui-datepicker-div.asystent-crm-kalendarz .ui-datepicker-next::before {
+  position: absolute; inset: 0; text-align: center; font: bold 18px/1.2 Arial; color: #fff;
+}
+#ui-datepicker-div.asystent-crm-kalendarz .ui-datepicker-prev::before { content: "‹"; }
+#ui-datepicker-div.asystent-crm-kalendarz .ui-datepicker-next::before { content: "›"; }
+#ui-datepicker-div.asystent-crm-kalendarz .ui-datepicker-prev span,
+#ui-datepicker-div.asystent-crm-kalendarz .ui-datepicker-next span { background-image: none; }

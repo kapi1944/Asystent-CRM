@@ -1,0 +1,16 @@
+:root { --tekst-rozmiar: 16px; }
+body { margin: 0; }
+main { max-width: 800px; margin: 36px auto; padding: 0 24px 24px; }
+main > h1 { padding-top: 12px; }
+#wersja { color: var(--tekst-pomocniczy); font-size: 14px; margin-bottom: 24px; }
+main > section { padding: 24px; margin: 20px 0; }
+fieldset { min-width: 0; margin: 20px 0; padding: 16px; background: var(--tlo); border: 1px solid var(--obramowanie); border-radius: var(--promien); }
+legend { padding: 0 8px; font-weight: 650; }
+[role=status] { white-space: pre-line; }
+#logo-nazwa { box-sizing: border-box; width: 100%; }
+#logo-podglad { position: relative; height: 56px; overflow: hidden; margin-bottom: 16px; }
+#logo-podglad .asystent-logo-crm-podglad { position: absolute; left: 0; top: 3px; }
+@media (max-width: 600px) { main { margin: 16px auto; padding: 0 12px 16px; } main > section { padding: 16px; } }
+#kalendarz-podglad { display: flex; gap: 8px; overflow: auto; margin: 16px 0; }
+#kalendarz-podglad[data-uklad="pionowy"] { flex-direction: column; }
+#kalendarz-podglad > div { flex: 0 0 auto; border: 1px solid var(--obramowanie); border-radius: var(--promien); padding: 16px; background: var(--tlo); text-align: center; }

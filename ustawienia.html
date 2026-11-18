@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Asystent CRM — konfiguracja i pomoc</title><link rel="stylesheet" href="system-wizualny.css"><link rel="stylesheet" href="ustawienia.css"><link rel="stylesheet" href="logo-crm.css"></head>
+<body>
+  <main>
+    <h1>Asystent CRM</h1><p id="wersja"></p>
+    <section aria-labelledby="tytul-konfiguracji">
+      <h2 id="tytul-konfiguracji">Konfiguracja początkowa</h2>
+      <p id="stan-konfiguracji" role="status">Odczytywanie ustawień…</p>
+      <p>Ustawienia dotyczą tylko tego profilu Chrome. Każdy pracownik powinien korzystać z własnego profilu na swoim komputerze.</p>
+      <fieldset id="wybory" disabled>
+        <legend>1. Wybierz panel</legend>
+        <label for="tryb-panelu">Tryb wyświetlania</label><select id="tryb-panelu"><option value="boczny">Panel boczny Chrome (zalecany)</option><option value="plywajacy">Panel pływający w CRM</option></select>
+        <label for="tryb-interfejsu">Widoczność narzędzi</label><select id="tryb-interfejsu"><option value="standardowy">Standardowy</option><option value="zaawansowany">Zaawansowany — narzędzia techniczne</option></select>
+        <h3>2. Wybierz podstawowe funkcje</h3>
+        <p>Porównanie uczestników, podgląd importu i uzupełnianie po zatwierdzeniu są dostępne od początku.</p>
+        <label><input type="checkbox" id="szablony"> Automatycznie wybieraj domyślne szablony Semper w nowych terminach</label>
+        <p>Opcja dotyczy kolejnych nowych formularzy. Asystent nie zapisuje formularzy za Ciebie.</p>
+        <p>Opcjonalną nazwę wyświetlaną ustawisz poniżej, w sekcji Personalizacja CRM.</p>
+        <button id="zapisz" type="button" class="glowny">Zapisz wybór</button>
+      </fieldset>
+      <h3>3. Przejdź do CRM</h3>
+      <button id="otworz-crm" type="button" class="drugi">Otwórz CRM SEMPER</button>
+      <p>Zaloguj się swoim dotychczasowym kontem CRM. Wróć do tej karty. Asystent nie tworzy kont i nie prosi o hasło.</p>
+      <h3>4. Sprawdź połączenie</h3>
+      <button id="sprawdz" type="button" class="drugi ikona-szukaj">Sprawdź połączenie</button><p id="polaczenie" role="status">Połączenie nie zostało sprawdzone.</p>
+      <h3>5. Zakończ konfigurację</h3>
+      <button id="zakoncz" type="button" disabled class="glowny">Zakończ konfigurację</button>
+      <p>Po zapisaniu wróć do CRM i odśwież stronę. Panel boczny otwórz ikoną Asystenta przy pasku adresu (może być pod ikoną puzzla). Możesz wrócić tutaj przez Opcje rozszerzenia.</p>
+    </section>
+    <section aria-labelledby="tytul-wygladu">
+      <h2 id="tytul-wygladu">🎨 Wygląd CRM</h2>
+      <fieldset id="wybory-motywu" disabled>
+        <legend>Motyw interfejsu</legend>
+        <label for="motyw-crm">Wygląd CRM SEMPER</label>
+        <select id="motyw-crm"><option value="oryginalny">☀️ Oryginalny</option><option value="dark-emerald">🌙 Dark Emerald</option><option value="automatyczny">🖥️ Automatyczny</option></select>
+        <label for="motyw-panelu">Wygląd panelu Asystenta CRM</label>
+        <select id="motyw-panelu"><option value="dopasuj">Dopasuj do motywu CRM</option><option value="jasny">Zawsze jasny</option><option value="dark-emerald">Zawsze Dark Emerald</option></select>
+      </fieldset>
+      <p id="stan-motywu" role="status">Odczytywanie wyglądu…</p>
+      <p>Wybór działa od razu we wszystkich kartach CRM, bez odświeżania. Tryb automatyczny śledzi motyw systemu. Przycisk ☀️ / 🌙 w panelu wybiera na stałe przeciwny motyw CRM. Wydruki zachowują oryginalną kolorystykę.</p>
+    </section>
+    <section aria-labelledby="tytul-personalizacji">
+      <h2 id="tytul-personalizacji">PERSONALIZACJA CRM</h2>
+      <h3>Personalizacja logo CRM</h3>
+      <fieldset id="wybory-logo" disabled>
+        <legend>Wygląd nagłówka CRM</legend>
+        <label><input type="checkbox" id="logo-wlaczone"> Zastępuj oryginalne logo CRM</label>
+        <label for="logo-nazwa">Nazwa wyświetlana (opcjonalnie)</label>
+        <input type="text" id="logo-nazwa" maxlength="96" autocomplete="off" aria-describedby="logo-wskazowka">
+        <p id="logo-wskazowka">Do 24 znaków po uporządkowaniu spacji. Wielkie litery i nawiasy dodajemy automatycznie. Pusta nazwa: UŻYTKOWNIK.</p>
+        <p>Podgląd:</p>
+        <div id="logo-podglad"><span class="asystent-logo-crm-podglad"><span class="asystent-logo-crm-ikona">🗿</span><span class="asystent-logo-crm-crm">CRM:</span><span id="logo-podglad-nazwa" class="asystent-logo-crm-nazwa"></span></span></div>
+        <button id="zapisz-logo" type="button" class="glowny">Zapisz personalizację</button>
+      </fieldset>
+      <p id="stan-logo" role="status">Odczytywanie personalizacji…</p>
+      <p>Zmiany działają od razu we wszystkich otwartych kartach CRM tego profilu Chrome. Wyłączenie przywraca oryginalne logo i zachowuje nazwę.</p>
+    </section>
+    <section aria-labelledby="tytul-kalendarza">
+      <h2 id="tytul-kalendarza">KALENDARZ CRM</h2>
+      <fieldset id="wybory-kalendarza" disabled>
+        <legend>Tryb kalendarza</legend>
+        <label><input type="radio" name="tryb-kalendarza" value="ulepszony" id="kalendarz-ulepszony"> Ulepszony — Asystent CRM</label>
+        <label><input type="radio" name="tryb-kalendarza" value="klasyczny" id="kalendarz-klasyczny"> Klasyczny — oryginalny CRM</label>
+        <fieldset id="kalendarz-opcje">
+          <legend>Stosuj ulepszony kalendarz w:</legend>
+          <label><input type="checkbox" id="kalendarz-wyszukiwarkaSzkolen"> Wyszukiwarka szkoleń</label>
+          <label><input type="checkbox" id="kalendarz-terminOd"> Formularz terminu — Termin od</label>
+          <label><input type="checkbox" id="kalendarz-terminDo"> Formularz terminu — Termin do</label>
+          <label for="kalendarz-miesiace">Liczba miesięcy</label>
+          <select id="kalendarz-miesiace"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+          <fieldset id="kalendarz-orientacja"><legend>Układ miesięcy</legend>
+            <label><input type="radio" name="uklad-kalendarza" id="kalendarz-poziomy" value="poziomy"> Obok siebie</label>
+            <label><input type="radio" name="uklad-kalendarza" id="kalendarz-pionowy" value="pionowy"> Jeden pod drugim</label>
+          </fieldset>
+        </fieldset>
+        <h3>Podgląd konfiguracji</h3>
+        <div id="kalendarz-podglad" aria-live="polite"></div>
+        <button type="button" id="zapisz-kalendarz" class="glowny">Zapisz kalendarz</button>
+      </fieldset>
+      <p id="stan-kalendarza" role="status">Odczytywanie konfiguracji…</p>
+      <p>Zmiana układu działa przy następnym otwarciu kalendarza. Tryb klasyczny i wyłączenie lokalizacji przywracają CRM od razu. Obsługujemy wyłącznie rozpoznane instancje jQuery UI Datepicker.</p>
+    </section>
+    <section aria-labelledby="tytul-opiekunow">
+      <h2 id="tytul-opiekunow">Szybki wybór opiekuna</h2>
+      <fieldset id="wybory-opiekunow" disabled>
+        <legend>Skróty w wyszukiwarce szkoleń</legend>
+        <label><input type="checkbox" id="opiekunowie-wlaczone"> Szybki wybór opiekuna</label>
+        <p>Wpisz wartość opcji z listy CRM (zalecane) lub dokładną, pełną nazwę opiekuna. Puste i niejednoznaczne przypisania wyłączają dany przycisk.</p>
+        <label for="opiekun-dawid">Dawid — opcja CRM</label><input id="opiekun-dawid" type="text" maxlength="160" autocomplete="off">
+        <label for="opiekun-iza">Iza — opcja CRM</label><input id="opiekun-iza" type="text" maxlength="160" autocomplete="off">
+        <label for="opiekun-kamila">Kamila — opcja CRM</label><input id="opiekun-kamila" type="text" maxlength="160" autocomplete="off">
+        <label for="opiekun-kasia">Kasia RB — opcja CRM</label><input id="opiekun-kasia" type="text" maxlength="160" autocomplete="off">
+        <button type="button" id="zapisz-opiekunow" class="glowny">Zapisz skróty opiekunów</button>
+      </fieldset>
+      <p id="stan-opiekunow" role="status">Odczytywanie konfiguracji…</p>
+    </section>
+    <section aria-labelledby="tytul-problemu">
+      <h2 id="tytul-problemu">Zgłoś problem</h2>
+      <p>Nic nie jest wysyłane automatycznie. Przekaż wybrany tekst właścicielowi projektu uzgodnionym kanałem. Nie publikuj danych klientów w publicznym repozytorium.</p>
+      <label for="opis-problemu">Co nie działa?</label><textarea id="opis-problemu" maxlength="6000" placeholder="Opisz oczekiwany i rzeczywisty wynik. Nie podawaj nazwisk, e-maili, haseł ani tokenów."></textarea>
+      <label for="kroki">Instrukcja odtworzenia</label><textarea id="kroki" maxlength="6000" placeholder="1. Otwórz widok…&#10;2. Wybierz…&#10;3. Pojawia się…"></textarea>
+      <button id="kopiuj-wersje" type="button" class="dyskretny ikona-kopiuj">Kopiuj wersję</button>
+      <button id="przygotuj-raport" type="button" class="drugi ikona-szukaj">Przygotuj bezpieczną diagnostykę</button>
+      <label for="raport">Podgląd bezpiecznej diagnostyki F3</label><textarea id="raport" readonly></textarea>
+      <button id="kopiuj-raport" type="button" disabled class="drugi ikona-kopiuj">Kopiuj diagnostykę po sprawdzeniu</button>
+      <button id="kopiuj-kroki" type="button" class="drugi ikona-kopiuj">Kopiuj instrukcję odtworzenia</button>
+      <label><input id="dolacz-opis" type="checkbox"> Świadomie dołączam własny opis i kroki do zgłoszenia. Sprawdziłem, że mogę je przekazać.</label>
+      <label for="zgloszenie">Podgląd zgłoszenia</label><textarea id="zgloszenie" readonly></textarea>
+      <button id="przygotuj-zgloszenie" type="button" class="glowny">Przygotuj zgłoszenie</button><button id="kopiuj-zgloszenie" type="button" disabled class="drugi ikona-kopiuj">Kopiuj zgłoszenie po sprawdzeniu</button>
+      <p id="status-pomocy" role="status"></p>
+    </section>
+  </main>
+  <script src="motyw-crm.js"></script><script src="statusy.js"></script><script src="logo-crm.js"></script><script src="kalendarz-ustawienia.js"></script><script src="opiekunowie-ustawienia.js"></script><script src="ustawienia.js"></script>
+</body>
+</html>

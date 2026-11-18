@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<form id="forma" method="POST">
+  <input type="hidden" name="params[opc]" value="add">
+  <select name="params[stat_ku]" id="params[stat_ku]">
+    <option value="0">Brak</option>
+    <option value="107">Potwierdzony: O/D/H/F</option>
+  </select>
+  <input name="params[mail_zg]" type="email">
+  <input name="params[vat_mail]" type="email" value="poprzedni@example.test">
+  <input name="params[vat_typ]" value="1">
+  <input name="params[vat_inny]" value="0">
+  <table id="uslugi"><tbody><tr>
+    <td><textarea class="autoc aheight" name="params[vat_us][]"></textarea></td>
+    <td><input name="params[vat_pkwiu][]"></td>
+    <td><input name="params[vat_szt][]" value="1"></td>
+    <td><select name="params[vat_jed][]"><option value="">Wybierz</option><option value="219">usługa</option></select></td>
+    <td><select name="params[vat_st][]"><option value="">Wybierz</option><option value="211">ZW</option><option value="212">23%</option></select></td>
+    <td><input name="params[vat_cena][]" value="6900.00"></td>
+    <td><input name="params[vat_rab][]" value="0"></td>
+  </tr></tbody></table>
+  <input name="osoba" type="checkbox" checked>
+  <input name="bur" type="checkbox">
+  <input name="iist" type="checkbox" checked>
+  <button type="submit">Zapisz</button>
+</form>
+<input id="page_name_ob" value="szko_term_os_adm" type="hidden">

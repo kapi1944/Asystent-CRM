@@ -9,6 +9,8 @@ testuj("Techniczny uczestnik ma dokładnie 46 podkreślników i jedną spację",
   sprawdz.equal(osoba.lastName, " ");
   sprawdz.equal(osoba.lastName.length, 1);
   sprawdz.equal(osoba.zrodlo, "pusty-uczestnik");
+  sprawdz.equal(osoba.email, "test@test.pl");
+  sprawdz.equal(silnik.domyslneUczestnika({ email: "zastepczy@example.pl" }, "pusty-uczestnik").email, "test@test.pl");
   sprawdz.equal(silnik.rodzajUczestnika(osoba.firstName, osoba.lastName), "pusty-uczestnik");
 });
 testuj("Rozpoznanie technicznego rekordu nie trimuje nazwiska", () => {

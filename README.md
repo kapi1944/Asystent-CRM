@@ -1,7 +1,35 @@
 # ASYSTENT CRM
 
+Stan roboczy V1: [system wizualny i komponenty](docs/v2/DESIGN_SYSTEM.md).
+Nowe style są w bieżącym katalogu projektu; archiwalny ZIP F5 poniżej zachowuje
+wygląd wydania 1.1.0. Po aktualizacji plików przeładuj rozszerzenie i stronę CRM.
+
+**Dark Emerald:** w Opcjach rozszerzenia → **🎨 Wygląd CRM** wybierz oryginalny,
+ciemny lub automatyczny motyw oraz niezależny wygląd panelu. Przycisk ☀️ / 🌙
+działa w panelu pływającym i bocznym bez odświeżania. Domyślnie CRM zachowuje
+oryginalny wygląd. [Zakres, testy i lokalne porównanie A/B](docs/v2/MOTYW_DARK_EMERALD.md).
+
+Aktualne wydanie: **1.1.0 — F5, kandydat do pilotażu dla współpracownika**.
+Nowa instalacja preferuje panel boczny Chrome. Instrukcje F5 mają pierwszeństwo
+przed historycznymi opisami i wynikami etapów poniżej:
+
+- [Instrukcja użytkownika](docs/v2/INSTRUKCJA_UZYTKOWNIKA.md)
+- [Instalacja, aktualizacja i wycofanie](docs/v2/INSTALACJA.md)
+- [Paczka wydania, bezpieczeństwo i checklista dla dwóch osób](docs/v2/WYDANIE.md)
+- [Historia wydań](CHANGELOG.md)
+
+Paczka lokalna: `wydania/Asystent-CRM-1.1.0.zip`, przygotowanie:
+`& .\narzedzia\przygotuj-wydanie.ps1`. Nie kopiuj profilu Chrome ani danych
+roboczych do współpracownika. Test na komputerze Tomka pozostaje do wykonania.
+
 Lokalne rozszerzenie Chrome Manifest V3, bez bundlera, npm i integracji zewnętrznych.
 Zakres uruchamiania: `https://crm-semper.pl/cmr/wavepanel/*`.
+
+Import uczestników używa dołączonych lokalnych słowników PESEL Ministerstwa Cyfryzacji
+(stan 20.01.2026). Pobieranie danych i API portalu są używane wyłącznie przez narzędzie
+przygotowania słowników, uruchamiane jawnie przy aktualizacji wydania. Import, wklejanie
+i porównanie nie wymagają sieci. Audyt, źródła, pomiary, aktualizacja i przywracanie:
+[słowniki PESEL](docs/v2/SLOWNIKI_PESEL.md). Archiwalna paczka 1.1.0 nie zawiera tej zmiany.
 
 ## Instalacja
 
@@ -10,10 +38,94 @@ Zakres uruchamiania: `https://crm-semper.pl/cmr/wavepanel/*`.
 3. Odśwież otwartą stronę CRM. Po prawej stronie pojawi się panel ASYSTENT CRM.
 4. Wyłącz wcześniejszy Pomagier na czas sprawdzania, aby dwa narzędzia nie modyfikowały tych samych pól.
 
-Nie jest potrzebna kompilacja ani instalacja zależności. Jedynym uprawnieniem jest `storage`;
+Nie jest potrzebna kompilacja ani instalacja zależności. Wymagany jest Chrome 116+.
+Uprawnienia to `storage` i `sidePanel`;
 odczyt strony zapewnia content script ograniczony do adresów CRM. Service worker otwiera
 lokalny generator w nowej karcie przez `chrome.tabs.create`, bez dodatkowego uprawnienia `tabs`.
 Brak komunikacji sieciowej, kodu z CDN i dostępu do innych witryn.
+
+## Dwa tryby panelu (F2)
+
+W **Historia i ustawienia → TRYB WYŚWIETLANIA** wybierz panel pływający albo
+natywny panel boczny Chrome. Panel boczny otworzysz także przyciskiem w ustawieniach
+lub ikoną rozszerzenia. Przycisk **Wróć do panelu pływającego** przywraca dotychczasowy
+widok. Oba widoki korzystają z tego samego stanu i operacji konkretnej karty CRM.
+Przełączenie zachowuje listę i poprawki; pełne odświeżenie CRM tworzy nowy stan
+roboczy. Po zmianie plików przeładuj rozszerzenie i stronę CRM.
+
+Architektura, zgodność API i wyniki testów: [docs/v2/TRYBY_PANELU.md](docs/v2/TRYBY_PANELU.md).
+
+F3: komunikaty mają wspólne kody i typy. W ustawieniach dostępny jest lokalny
+raport serwisowy z podglądem przed skopiowaniem; panel boczny udostępnia go także
+po utracie połączenia. Model liczników i lista kodów: [docs/v2/STATUSY_DIAGNOSTYKA.md](docs/v2/STATUSY_DIAGNOSTYKA.md).
+
+## Personalizacja logo CRM
+
+W **Opcjach rozszerzenia → PERSONALIZACJA CRM** zmień opcjonalną nazwę
+i kliknij **Zapisz personalizację**. Podgląd i logo mają postać `🗿 CRM: [TOMEK]`.
+Nazwa obsługuje polskie znaki, jest zamieniana na wielkie litery, porządkuje spacje
+i usuwa wpisane nawiasy. Limit wynosi 24 znaki po normalizacji. Tekst trafia do
+`textContent`, również gdy zawiera HTML. Pusta nazwa oznacza `UŻYTKOWNIK`.
+Przy pierwszej instalacji F5 zapisuje `UŻYTKOWNIK`; opcjonalne imię można podać
+od razu w tej samej konfiguracji. **Zapisz wybór** i **Zakończ konfigurację**
+zapisują także bieżącą personalizację. Wcześniejsza instalacja bez klucza logo
+korzysta z `KACPER`, bez automatycznego nadpisywania pamięci.
+
+Personalizacja jest domyślnie włączona. Odznaczenie **Zastępuj oryginalne logo CRM**
+i zapis przywracają oryginał, zachowując nazwę do ponownego włączenia. Ustawienia
+`{ wlaczone, wyswietlanaNazwa }` są przechowywane osobno w
+`chrome.storage.local.asystentLogoCRM`, tylko w danym profilu Chrome. Zmiana działa
+bez odświeżenia we wszystkich otwartych kartach CRM, niezależnie od trybu panelu.
+Nazwa pozostaje po odświeżeniu strony i zamknięciu przeglądarki.
+
+Moduł `logo-crm.js` zachowuje element `#logo2`, jego atrybuty, miejsce w układzie
+i obszar klikania. Dedykowana klasa ustawia przezroczystość oryginału, a nakładka
+bez obsługi kliknięć wykorzystuje wolne miejsce nagłówka, zachowując rozmiary
+Tampermonkey: CRM 48 px, nazwa 28 px, emoji 36 px, wysokość 50 px.
+Nie przesuwa pozostałych elementów i kończy się przed sąsiednimi kontrolkami.
+Pomniejszanie działa dopiero przy braku miejsca; bez rozpoznanego nagłówka
+pozostaje ograniczenie do obszaru obrazka. Wyłączenie usuwa nakładkę i klasę.
+Po znalezieniu logo obserwacja obejmuje jego otoczenie oraz bezpośrednie dzieci
+przodków. Podczas oczekiwania na nagłówek sprawdzane są tylko dodane fragmenty DOM;
+nie ma cyklicznego przeszukiwania strony. Wymiana nagłówka odtwarza jedną nakładkę.
+Przewijanie i zmiana rozmiaru aktualizują pozycję w jednej klatce animacji.
+Brak logo, strona z polem hasła lub brak dostępu do pamięci pozostawia
+oryginalny wygląd. Moduł nie zmienia pól CRM, filtrów ani ich zdarzeń.
+
+**Tampermonkey:** po migracji wyłącz sam stary mechanizm logo w skrypcie
+„CRM Kacper — logo + filtry”. Jeżeli skrypt zawiera potrzebne filtry, zachowaj je
+lub wyłącz cały skrypt dopiero po sprawdzeniu ich zastępstwa. Asystent nie zmienia
+Tampermonkey. Wykrycie obcego `#kacper-crm-logo` usuwa własną personalizację
+i zatrzymuje jej obserwację do końca życia dokumentu, aby uniknąć walki skryptów.
+Po wyłączeniu starego mechanizmu odśwież kartę CRM.
+
+Po dodaniu nowych plików **jednorazowo przeładuj rozszerzenie w `chrome://extensions`
+i otwarte karty CRM**. Kolejne zmiany personalizacji działają bez przeładowania.
+Archiwalna paczka 1.1.0 w `wydania/` nie zawiera tej nowej funkcji.
+
+Testy lokalne (2026-10-19): `node --test --test-isolation=none testy/*.test.cjs`
+— 106/106, w tym 15 nowych testów logo; `node testy/logo.cjs` — 20/20 scenariuszy
+w rzeczywistym Chrome z Manifest V3 i lokalnymi odpowiedziami zamiast sieci.
+Wymagają lokalnego Playwright jak pozostałe testy projektu.
+Testy obejmują dwie karty, zmianę trybu panelu, wymianę nagłówka, brak logo,
+HTML jako tekst, zachowanie formularzy, F5 i konflikt starego userscriptu.
+Regresja: 14/14 dotychczasowych zestawów przeglądarkowych — `udostepnianie`,
+`tryby-mv3`, `system-wizualny`, `mv3`, `przegladarka`, `import`, `hurtowy-import`,
+`pusty-uczestnik`, `kalendarz`, `szablony`, `program`, `wybor-klienta`, `panel`,
+`diagnostyka` (pliki `.cjs` w `testy/`).
+Zrzuty: [KACPER](testy/logo-kacper.png), [TOMEK](testy/logo-tomek.png),
+[długa nazwa](testy/logo-dluga-1100.png), [360 px](testy/logo-dluga-360.png),
+[oryginał po wyłączeniu](testy/logo-oryginal.png),
+[ustawienia](testy/logo-ustawienia.png), [ustawienia 360 px](testy/logo-ustawienia-360.png).
+Sprawdzono kolory, brak kolizji z menu, pełny tekst po skalowaniu, brak poziomego
+przewijania oraz niezmienioną geometrię formularza i nagłówka.
+Selektor potwierdzono bez odświeżania w już otwartej, zalogowanej karcie CRM:
+`#logo2` jest obrazem `IMG` wewnątrz `A`, w pływającym `DIV.logo`, około 185×37 px.
+Dodatkowy test odtwarza tę strukturę, także po przeniesieniu pod pozycjonowanego
+przodka i przy przewijaniu: [model zaobserwowanego układu](testy/logo-uklad-crm.png).
+**Ograniczenie:** testy podmiany i zrzuty przedstawiają lokalne modele.
+Nowego modułu nie przeładowywano w roboczych kartach użytkownika; wygląd po jego
+uruchomieniu na wszystkich produkcyjnych podstronach wymaga końcowego sprawdzenia.
 
 ## Dostępne funkcje
 
@@ -456,6 +568,19 @@ zdarzenia, walidacja, dwa rekordy, ochrona danych, brak parsera/zapisu,
 tło pojedynczych komórek, ręczna edycja, timeout i kontekst strony).
 Podgląd lokalny: `testy/pusty-uczestnik-podglad.png`.
 
+Panel udostępnia sekcję **Opcje pustego uczestnika** po rozpoznaniu formularza
+`#forma` z metodą POST, trybem `add` i znacznikiem `szko_term_os_adm`.
+Przycisk **Uzupełnij opcje pustego uczestnika** wpisuje status
+`Potwierdzony: O/D/H/F`, e-mail osoby zgłaszającej `test@test.pl`, e-mail do
+wysyłki faktury `test@test.pl` i usługę `usługa szkoleniowa`. Wartości można
+zmienić w panelu przed wstawieniem. Dotyczą całego zgłoszenia; wybrane osoby
+trzeba sprawdzić w CRM. Formularz pozostaje do ręcznego zapisania.
+Pola są rozpoznawane po nazwach HTML, a domyślny status po wartości `107`
+i etykiecie CRM. Puste adresy są pomijane. Nadpisanie wartości wymaga
+potwierdzenia. Dla usługi szkoleniowej panel uzupełnia także PKWiU, jednostkę
+miary i VAT w tym samym wierszu. Inną usługę wybierz z listy CRM.
+Test lokalny: `testy/opcje-pustego-uczestnika.cjs`.
+
 Próba rzeczywista: otwarto Dodaj wielu i potwierdzono DOM oraz akcję natywną.
 Nowa akcja nie została przetestowana w produkcji: narzędzie nie udostępnia
 obsługi chrome://extensions do przeładowania rozszerzenia. Nie zapisano rekordu,
@@ -505,3 +630,19 @@ Akceptacja produkcyjna pozostaje do wykonania po przeładowaniu rozszerzenia:
 rzeczywiste akcje i układ druków, karta z logo, pozycja logo, pobrania/okna zbiorcze,
 wymagane eventy importera, zapis ręczny i lista po zapisie, paginacja, szkolenie
 oraz firma. Nie wykonano zapisu w CRM, commitowania ani pushowania.
+
+## Konfigurowalny kalendarz CRM (2026-10-19)
+
+W **Opcje rozszerzenia → KALENDARZ CRM** wybierzesz tryb ulepszony/klasyczny,
+wyszukiwarkę i każde z pól terminu, 1/2/3 miesiące oraz układ poziomy/pionowy.
+Konfiguracja `asystentKalendarzCRM` pozostaje w lokalnej pamięci rozszerzenia.
+Zmiana układu działa od następnego otwarcia popupu bez odświeżania CRM;
+wyłączenie przywraca opcje i zachowanie oryginalnej instancji.
+Domyślnie: ulepszony, dwa miesiące poziomo, wszystkie trzy lokalizacje włączone.
+Rozpoznawane są wyłącznie istniejące instancje jQuery UI. Widok `szko.php?show=...`
+pozostaje poza zakresem; zwykłe `szko.php` nie jest już pomijane.
+
+Szczegóły, raport zmian, testy i ograniczenia: [Kalendarz CRM](docs/v2/KALENDARZ_CRM.md).
+Nową wersję przeładuj w `chrome://extensions`, a następnie odśwież CRM.
+Testy lokalne używają JS jQuery UI 1.14.1; aktualna zmiana wymaga jeszcze
+potwierdzenia na produkcyjnym DOM i JS 1.8.20. Nie przeprowadzono testu produkcyjnego.

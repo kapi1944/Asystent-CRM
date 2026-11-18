@@ -1,67 +1,154 @@
 (() => {
   "use strict";
-  // Asystent nie ingeruje w daty filtrów ani formularzy innych modułów CRM.
-  if (location.pathname !== "/cmr/wavepanel/szko_term_adm.php" &&
-      !(location.pathname === "/cmr/wavepanel/szko.php" && new URLSearchParams(location.search).has("show"))) return;
+  if (!["/cmr/wavepanel/szko_term_adm.php", "/cmr/wavepanel/szko.php"].includes(location.pathname)) return;
   if (globalThis.AsystentKalendarzCRM) return;
+  const modul = globalThis.AsystentKalendarz;
+  const { znajdzTerminy, rozpoznajNowyTermin } = globalThis.AsystentFormularzTerminu;
+  let konfiguracja = null;
+  let zakonczono = false;
+  let zaplanowano = false;
+  const aktywne = new Map();
 
-  function znajdzTerminy() {
-    // Potwierdzone w DOM szko_term_adm.php; oba wiersze CRM mają etykietę „Termin od”.
-    if (location.pathname !== "/cmr/wavepanel/szko_term_adm.php") return null;
-    const polaOd = document.querySelectorAll('#forma #picker1 input#adm_czas[name="params[czas1]"][type="text"]');
-    const polaDo = document.querySelectorAll('#forma #picker2 input#adm_czas1[name="params[czas2]"][type="text"]');
-    if (polaOd.length !== 1 || polaDo.length !== 1 || polaOd[0].form !== polaDo[0].form) return null;
-    return { poleOd: polaOd[0], poleDo: polaDo[0] };
+  function sprawdzDateTerminu(zdarzenie) {
+    const termin = rozpoznajNowyTermin();
+    const jquery = globalThis.jQuery;
+    if (!termin || zdarzenie.target !== termin.formularz || typeof zdarzenie.detail !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(zdarzenie.detail) || !jquery?.datepicker || termin.poleOd.value) return;
+    const instancja = jquery.data(termin.poleOd, "datepicker");
+    if (instancja?.input?.[0] !== termin.poleOd) return;
+    try {
+      const data = jquery.datepicker.parseDate("yy-mm-dd", zdarzenie.detail);
+      if (!data || jquery.datepicker.formatDate("yy-mm-dd", data) !== zdarzenie.detail) return;
+      const kalendarz = jquery(termin.poleOd);
+      const format = kalendarz.datepicker("option", "dateFormat");
+      const adapter = jquery.data(termin.poleOd, "asystentKalendarz");
+      const reguly = adapter?.instancja === instancja ? adapter.regulyDaty : null;
+      // Zapis przez istniejący adapter DOM nie może pomijać powiązanych pól ani callbacków wyboru.
+      if (["altField", "onSelect"].some(opcja => kalendarz.datepicker("option", opcja)) ||
+          ["beforeShow", "beforeShowDay"].some(opcja => reguly ? reguly[opcja] : kalendarz.datepicker("option", opcja))) return;
+      for (const [opcja, kierunek] of [["minDate", -1], ["maxDate", 1]]) {
+        const granica = reguly && opcja === "minDate" ? reguly.minDate : kalendarz.datepicker("option", opcja);
+        if (granica == null) continue;
+        const dzien = granica instanceof Date ? new Date(granica.getFullYear(), granica.getMonth(), granica.getDate())
+          : jquery.datepicker.parseDate(format, granica, instancja.settings);
+        if (!dzien || kierunek * (data - dzien) > 0) return;
+      }
+      if (termin.poleDo.value) {
+        const koniec = jquery.data(termin.poleDo, "datepicker");
+        const formatKonca = koniec ? jquery(termin.poleDo).datepicker("option", "dateFormat") : format;
+        const dataKonca = jquery.datepicker.parseDate(formatKonca, termin.poleDo.value, (koniec || instancja).settings);
+        if (!dataKonca || dataKonca < data) return;
+      }
+      const wartosc = jquery.datepicker.formatDate(format, data, instancja.settings);
+      termin.formularz.dispatchEvent(new CustomEvent("asystent-termin-format", { detail: wartosc }));
+    } catch { /* Nierozpoznany format lub ograniczenie pozostawia datę do ręcznego wpisania. */ }
+  }
+
+  function lokalizacjaPola(pole, terminy = znajdzTerminy()) {
+    if (pole === terminy?.poleOd) return "terminOd";
+    if (pole === terminy?.poleDo) return "terminDo";
+    // W wyszukiwarce rozpoznajemy rzeczywisty komponent, bez zgadywania id/name.
+    // Widok szczegółów show nie jest wyszukiwarką i nie dostaje tej lokalizacji.
+    if (location.pathname === "/cmr/wavepanel/szko.php" && !new URLSearchParams(location.search).has("show")) return "wyszukiwarkaSzkolen";
+    return null;
+  }
+
+  function czyWlaczone(nazwa) {
+    return konfiguracja?.tryb === "ulepszony" && konfiguracja.lokalizacje[nazwa] === true;
   }
 
   function podlaczIstniejace() {
+    if (zakonczono || !konfiguracja) return;
     const jquery = globalThis.jQuery;
     if (!jquery?.datepicker) return;
-    // To klasa komponentu, a nie domniemany selektor formularza terminów.
-    document.querySelectorAll("input.hasDatepicker").forEach(pole => {
-      globalThis.AsystentKalendarz.podlaczKalendarz(jquery, pole);
-    });
+    for (const [pole, stan] of aktywne) {
+      if (!pole.isConnected || !czyWlaczone(lokalizacjaPola(pole)) || jquery.data(pole, "datepicker") !== stan.instancja) {
+        stan.odlacz();
+        aktywne.delete(pole);
+      }
+    }
     const terminy = znajdzTerminy();
-    if (!terminy) return;
-    // CRM tworzy instancje dopiero przy focusie; Termin od może jeszcze nie mieć instancji.
-    globalThis.AsystentKalendarz.podlaczKalendarz(jquery, terminy.poleDo, terminy.poleOd);
+    document.querySelectorAll("input.hasDatepicker").forEach(pole => {
+      if (!czyWlaczone(lokalizacjaPola(pole, terminy)) || !jquery.data(pole, "datepicker")) return;
+      const stan = modul.podlaczKalendarz(jquery, pole, pole === terminy?.poleDo ? terminy.poleOd : null, konfiguracja);
+      if (stan) aktywne.set(pole, stan);
+    });
+    opublikujDiagnostyke();
   }
 
   function podlaczTerminy(poleOd, poleDo) {
-    const jquery = globalThis.jQuery;
-    if (!poleOd || !poleDo || poleOd === poleDo || poleOd.form !== poleDo.form ||
-        !jquery?.data(poleOd, "datepicker") || !jquery.data(poleDo, "datepicker")) return false;
-    globalThis.AsystentKalendarz.podlaczKalendarz(jquery, poleOd);
-    globalThis.AsystentKalendarz.podlaczKalendarz(jquery, poleDo, poleOd);
-    return true;
+    const terminy = znajdzTerminy();
+    if (poleOd !== terminy?.poleOd || poleDo !== terminy?.poleDo) return false;
+    podlaczIstniejace();
+    return aktywne.has(poleOd) && aktywne.has(poleDo);
   }
 
-  // Programowe focus/autofocus nie może uruchomić natywnego handlera focus datepickera.
-  document.addEventListener("focus", zdarzenie => {
+  function opublikujDiagnostyke() {
+    const rozpoznane = [...document.querySelectorAll("input.hasDatepicker")].filter(pole => lokalizacjaPola(pole) && globalThis.jQuery?.data(pole, "datepicker")).length;
+    document.dispatchEvent(new CustomEvent("asystent-kalendarz-stan", { detail: JSON.stringify({
+      tryb: konfiguracja?.tryb, liczbaMiesiecy: konfiguracja?.liczbaMiesiecy, uklad: konfiguracja?.uklad,
+      widok: location.pathname.endsWith("szko_term_adm.php") ? "formularzTerminu" : new URLSearchParams(location.search).has("show") ? "szczegolySzkolenia" : "wyszukiwarkaSzkolen",
+      instancja: rozpoznane ? "rozpoznana" : "nierozpoznana", adapter: aktywne.size ? "aktywny" : "nieaktywny",
+      wersja: String(globalThis.jQuery?.datepicker?.version || "nieznana")
+    }) }));
+  }
+
+  function przyjmijKonfiguracje(zdarzenie) {
+    if (typeof zdarzenie.detail !== "string" || zdarzenie.detail.length > 1024) return;
+    try {
+      const zapis = JSON.parse(zdarzenie.detail);
+      if (!zapis || !["klasyczny", "ulepszony"].includes(zapis.tryb) || ![1, 2, 3].includes(zapis.liczbaMiesiecy) || !["poziomy", "pionowy"].includes(zapis.uklad)) return;
+      if (!["wyszukiwarkaSzkolen", "terminOd", "terminDo"].every(nazwa => typeof zapis.lokalizacje?.[nazwa] === "boolean")) return;
+      konfiguracja = { tryb: zapis.tryb, liczbaMiesiecy: zapis.liczbaMiesiecy, uklad: zapis.uklad,
+        lokalizacje: { wyszukiwarkaSzkolen: zapis.lokalizacje.wyszukiwarkaSzkolen, terminOd: zapis.lokalizacje.terminOd, terminDo: zapis.lokalizacje.terminDo } };
+      podlaczIstniejace();
+      opublikujDiagnostyke();
+    } catch { /* Niepoprawny komunikat nie zmienia konfiguracji. */ }
+  }
+
+  function obsluzFocus(zdarzenie) {
     const pole = zdarzenie.target;
+    if (!czyWlaczone(lokalizacjaPola(pole))) return;
     const jquery = globalThis.jQuery;
     const terminy = znajdzTerminy();
-    if (jquery?.datepicker && terminy && (pole === terminy.poleOd || pole === terminy.poleDo)) {
-      if (!jquery.data(pole, "datepicker")) {
-        // Wywołaj leniwy inicjalizator term.js na wrapperze przed fazą target focusu inputa.
-        // focusin nie focusuje pola; nie tworzymy własnej instancji ani nie pokazujemy popupu.
-        jquery(pole.closest(pole === terminy.poleOd ? "#picker1" : "#picker2")).trigger("focusin");
-      }
-      podlaczIstniejace();
+    if (jquery?.datepicker && terminy && (pole === terminy.poleOd || pole === terminy.poleDo) && !jquery.data(pole, "datepicker")) {
+      jquery(pole.closest(pole === terminy.poleOd ? "#picker1" : "#picker2")).trigger("focusin");
     }
-    if (pole.matches?.("input.hasDatepicker") && globalThis.jQuery?.data(pole, "datepicker")) {
-      podlaczIstniejace();
-    }
-  }, true);
-  document.addEventListener("pointerdown", podlaczIstniejace, true);
-  document.addEventListener("DOMContentLoaded", podlaczIstniejace);
+    podlaczIstniejace();
+  }
+
+  function zaplanujPodlaczenie() {
+    if (zaplanowano || zakonczono) return;
+    zaplanowano = true;
+    queueMicrotask(() => { zaplanowano = false; podlaczIstniejace(); });
+  }
   const obserwator = new MutationObserver(zmiany => {
     if (zmiany.some(zmiana => zmiana.type === "attributes" ? zmiana.target.matches?.("input.hasDatepicker") :
-      [...zmiana.addedNodes].some(wezel => wezel.nodeType === 1 && (wezel.matches("input.hasDatepicker") || wezel.querySelector("input.hasDatepicker"))))) {
-      podlaczIstniejace();
-    }
+      [...zmiana.addedNodes, ...zmiana.removedNodes].some(wezel => wezel.nodeType === 1 && (wezel.matches("input.hasDatepicker") || wezel.querySelector("input.hasDatepicker"))))) zaplanujPodlaczenie();
   });
-  obserwator.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
-  globalThis.AsystentKalendarzCRM = { podlaczIstniejace, podlaczTerminy };
-  podlaczIstniejace();
+  function uruchom() {
+    zakonczono = false;
+    document.addEventListener("asystent-kalendarz-konfiguracja", przyjmijKonfiguracje);
+    document.addEventListener("asystent-termin-sprawdz-date", sprawdzDateTerminu);
+    document.addEventListener("focus", obsluzFocus, true);
+    document.addEventListener("pointerdown", podlaczIstniejace, true);
+    document.addEventListener("DOMContentLoaded", podlaczIstniejace);
+    obserwator.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    document.dispatchEvent(new Event("asystent-kalendarz-gotowy"));
+    podlaczIstniejace();
+  }
+  function odlacz() {
+    zakonczono = true;
+    obserwator.disconnect();
+    document.removeEventListener("asystent-kalendarz-konfiguracja", przyjmijKonfiguracje);
+    document.removeEventListener("asystent-termin-sprawdz-date", sprawdzDateTerminu);
+    document.removeEventListener("focus", obsluzFocus, true);
+    document.removeEventListener("pointerdown", podlaczIstniejace, true);
+    document.removeEventListener("DOMContentLoaded", podlaczIstniejace);
+    aktywne.forEach(stan => stan.odlacz());
+    aktywne.clear();
+    opublikujDiagnostyke();
+  }
+  globalThis.AsystentKalendarzCRM = { podlaczIstniejace, podlaczTerminy, odlacz, uruchom };
+  uruchom();
 })();

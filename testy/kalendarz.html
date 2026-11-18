@@ -19,9 +19,13 @@
 </form>
 <script src="biblioteki/jquery.js"></script>
 <script src="biblioteki/jquery-ui.js"></script>
+<script src="../kalendarz-ustawienia.js"></script>
 <script src="../kalendarz.js"></script>
+<script src="../termin-formularz.js"></script>
 <script src="../kalendarz-crm.js"></script>
 <script>
+  // Lokalny odpowiednik odczytu storage w ISOLATED; bez sieci i rozszerzenia.
+  document.dispatchEvent(new CustomEvent("asystent-kalendarz-konfiguracja", { detail: JSON.stringify(AsystentKonfiguracjaKalendarza.normalizujKonfiguracje()) }));
   jQuery.datepicker.setDefaults({
     dateFormat: "yy-mm-dd", firstDay: 1,
     monthNames: ["Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec", "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"],
@@ -34,7 +38,7 @@
   // Ochrona focusu działa również przed jawnym powiązaniem obu terminów.
   poleOd.blur();
   poleOd.focus();
-  AsystentKalendarzCRM.podlaczTerminy(poleOd, poleDo);
+  AsystentKalendarz.podlaczKalendarz(jQuery, poleDo, poleOd);
   // Odtworzenie niepożądanego programowego focusu, bez świadomej akcji.
   poleOd.focus();
   jQuery(poleOd).trigger("focus");

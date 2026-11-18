@@ -11,7 +11,7 @@ const katalog = sciezka.resolve(__dirname, "..");
     const strona = await przegladarka.newPage();
     await strona.route("**/*", trasa => trasa.fulfill({ body: "<!doctype html><html><body></body></html>", contentType: "text/html" }));
     await strona.goto("https://crm-semper.pl/cmr/wavepanel/");
-    for (const nazwa of ["uczestnicy.js", "zgloszenia.js", "dom.js", "diagnostyka.js", "dokumenty.js"]) await strona.addScriptTag({ path: sciezka.join(katalog, nazwa) });
+    for (const nazwa of ["slowniki-pesel-dane.js", "slowniki-pesel.js", "uczestnicy.js", "statusy.js", "zgloszenia.js", "dom.js", "diagnostyka.js", "dokumenty.js"]) await strona.addScriptTag({ path: sciezka.join(katalog, nazwa) });
     const raport = async html => strona.evaluate(html => {
       document.body.innerHTML = html;
       return AsystentCRM.generujRaport(document, "https://crm-semper.pl/cmr/wavepanel/szkolenie/123/edycja?email=jan@example.pl#Jan");
@@ -33,14 +33,17 @@ const katalog = sciezka.resolve(__dirname, "..");
     ];
     for (const [nazwa, html, zweryfikuj] of przypadki) { zweryfikuj(await raport(html)); liczba++; console.log("OK:", nazwa); }
     await strona.evaluate(() => { globalThis.chrome = { storage: { local: { get: async () => ({}), set: async () => {} } } }; });
+    await require("./style.cjs")(strona);
     await strona.addScriptTag({ path: sciezka.join(katalog, "panel.js") });
     const panel = strona.locator("#asystent-crm-panel");
     await panel.waitFor();
     sprawdz.equal(await panel.locator("#sekcja-diagnostyki").isVisible(), false);
     await panel.locator("summary").filter({ hasText: "Historia i ustawienia" }).click();
+    await panel.locator("#tryb-interfejsu").selectOption("zaawansowany");
     await panel.locator("#tryb-diagnostyczny").check();
     await panel.locator("#analizuj").click();
     await panel.locator("#analizuj").click();
+    await require("./style.cjs")(strona);
     await strona.addScriptTag({ path: sciezka.join(katalog, "panel.js") });
     sprawdz.equal(await panel.count(), 1);
     sprawdz.equal(await panel.locator("#sekcja-diagnostyki").count(), 1);

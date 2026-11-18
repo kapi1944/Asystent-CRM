@@ -1,0 +1,331 @@
+{
+  "schemat": 1,
+  "wersja": "2026-01-20-038a0861f016",
+  "sprawdzono": "2026-10-23T08:53:51.160Z",
+  "zbiory": [
+    {
+      "numer": 1667,
+      "adres": "https://api.dane.gov.pl/1.4/datasets/1667/",
+      "dane": {
+        "notes": "<p>Zestawienie imion żeńskich i męskich występujących w rejestrze PESEL wraz z liczbą wystąpień. Dane statystyczne zostały opracowane na podstawie informacji zgromadzonych w rejestrze PESEL. Pojedyncze wystąpienia oraz dane dot. osób zmarłych nie zostały umieszczone na liście.</p>",
+        "supplements": [],
+        "downloads_count": 2019632,
+        "has_dynamic_data": false,
+        "url": "",
+        "verified": "2026-01-30T10:18:44Z",
+        "types": [
+          "file"
+        ],
+        "visualization_types": [
+          "chart",
+          "table"
+        ],
+        "archived_resources_files_url": "https://api.dane.gov.pl/datasets/1667,lista-imion-wystepujacych-w-rejestrze-pesel-osoby-zyjace/resources/files/download",
+        "has_research_data": false,
+        "categories": [
+          {
+            "id": "146",
+            "code": "SOCI",
+            "title": "Ludność i społeczeństwo"
+          },
+          {
+            "id": "148",
+            "code": "GOVE",
+            "title": "Rząd i sektor publiczny"
+          }
+        ],
+        "license_condition_db_or_copyrighted": "",
+        "regions": [
+          {
+            "name": "Polska",
+            "is_additional": false,
+            "hierarchy_label": "Polska",
+            "region_id": "85633723"
+          }
+        ],
+        "keywords": [
+          "ludność",
+          "PESEL",
+          "liczba",
+          "imiona",
+          "popularność"
+        ],
+        "has_high_value_data_from_ec_list": null,
+        "openness_scores": [
+          3,
+          4
+        ],
+        "has_high_value_data": false,
+        "category": {
+          "id": "7",
+          "code": "",
+          "title": "Społeczeństwo"
+        },
+        "license_condition_default_cc40": false,
+        "created": "2019-07-19T09:47:52Z",
+        "is_promoted": false,
+        "views_count": 1273788,
+        "formats": [
+          "csv",
+          "jsonld",
+          "xlsx"
+        ],
+        "modified": "2024-06-19T13:18:16Z",
+        "license_chosen": null,
+        "image_url": "",
+        "license_condition_custom_description": "",
+        "license_condition_original": null,
+        "slug": "lista-imion-wystepujacych-w-rejestrze-pesel-osoby-zyjace",
+        "license_condition_personal_data": null,
+        "license_name": "CC0 1.0",
+        "current_condition_descriptions": {},
+        "license_condition_timestamp": null,
+        "source": null,
+        "title": "Lista imion występujących w rejestrze PESEL",
+        "license_description": "",
+        "image_alt": "",
+        "update_frequency": "Rocznie"
+      }
+    },
+    {
+      "numer": 1681,
+      "adres": "https://api.dane.gov.pl/1.4/datasets/1681/",
+      "dane": {
+        "license_condition_personal_data": null,
+        "title": "Nazwiska występujące w rejestrze PESEL",
+        "categories": [
+          {
+            "code": "SOCI",
+            "id": "146",
+            "title": "Ludność i społeczeństwo"
+          },
+          {
+            "code": "GOVE",
+            "id": "148",
+            "title": "Rząd i sektor publiczny"
+          }
+        ],
+        "regions": [
+          {
+            "is_additional": false,
+            "name": "Polska",
+            "hierarchy_label": "Polska",
+            "region_id": "85633723"
+          }
+        ],
+        "archived_resources_files_url": "https://api.dane.gov.pl/datasets/1681,nazwiska-osob-zyjacych-wystepujace-w-rejestrze-pesel/resources/files/download",
+        "license_condition_custom_description": "",
+        "has_dynamic_data": false,
+        "license_description": "",
+        "visualization_types": [
+          "table",
+          "chart"
+        ],
+        "supplements": [],
+        "source": null,
+        "license_condition_default_cc40": false,
+        "url": "",
+        "license_condition_db_or_copyrighted": "",
+        "license_condition_timestamp": null,
+        "modified": "2024-06-19T13:29:14Z",
+        "has_high_value_data": false,
+        "downloads_count": 1943443,
+        "slug": "nazwiska-osob-zyjacych-wystepujace-w-rejestrze-pesel",
+        "views_count": 3283771,
+        "notes": "<p>Wykaz nazwisk osób żyjących występujących w rejestrze PESEL. Przedmiotowe dane zostały opracowane na podstawie informacji zgromadzonych w rejestrze PESEL według pola nazwisko aktualne. Nazwiska z pojedynczą liczbą wystąpień oraz dane dot. osób zmarłych nie zostały uwzględnione w zestawieniu.  </p>",
+        "image_url": "",
+        "is_promoted": false,
+        "license_chosen": null,
+        "created": "2019-08-13T07:16:07Z",
+        "formats": [
+          "csv",
+          "jsonld",
+          "xlsx"
+        ],
+        "image_alt": "",
+        "verified": "2026-01-28T13:48:39Z",
+        "keywords": [
+          "ludność",
+          "PESEL",
+          "nazwiska"
+        ],
+        "has_research_data": false,
+        "license_condition_original": null,
+        "openness_scores": [
+          3,
+          4
+        ],
+        "has_high_value_data_from_ec_list": null,
+        "category": {
+          "code": "",
+          "id": "7",
+          "title": "Społeczeństwo"
+        },
+        "types": [
+          "file"
+        ],
+        "current_condition_descriptions": {},
+        "update_frequency": "Rocznie",
+        "license_name": "CC0 1.0"
+      }
+    }
+  ],
+  "zasoby": [
+    {
+      "id": "1159669",
+      "zbior": 1667,
+      "rodzaj": "pierwsze",
+      "tytul": "lista imion męskich w rejestrze PESEL stan na 20.01.2026 - imię pierwsze",
+      "data": "2026-01-20",
+      "adres": "https://api.dane.gov.pl/media/resources/20260130/8_-_Wykaz_imion_m%C4%99skich_os%C3%B3b_%C5%BCyj%C4%85cych_wg_pola_imi%C4%99_pierwsze_wyst%C4%99puj%C4%85cych_w_rejestrze_PESEL_bez_zgon%C3%B3w.csv",
+      "plik": "1159669.csv",
+      "bajty": 1095529,
+      "sha256": "6a6e30832a880d5006ac5b884828235599cd5180aa2b4bb92e69adf004ca7853",
+      "naglowki": [
+        "IMIĘ_PIERWSZE",
+        "PŁEĆ",
+        "LICZBA_WYSTĄPIEŃ"
+      ],
+      "schematPrzedPobraniem": [
+        "IMIĘ_PIERWSZE",
+        "PŁEĆ",
+        "LICZBA_WYSTĄPIEŃ"
+      ],
+      "liczbaWierszyPortalu": 46202,
+      "wiersze": 46202,
+      "lacznaLiczba": 21462794,
+      "pominieteTechniczne": 0
+    },
+    {
+      "id": "1159670",
+      "zbior": 1667,
+      "rodzaj": "pierwsze",
+      "tytul": "lista imion żeńskich w rejestrze PESEL stan na 20.01.2026 - imię pierwsze",
+      "data": "2026-01-20",
+      "adres": "https://api.dane.gov.pl/media/resources/20260130/8_-_Wykaz_imion_%C5%BCe%C5%84skich_os%C3%B3b_%C5%BCyj%C4%85cych_wg_pola_imi%C4%99_pierwsze_wyst%C4%99puj%C4%85cych_w_rejestrze_PESEL_bez_zgon%C3%B3w.csv",
+      "plik": "1159670.csv",
+      "bajty": 557487,
+      "sha256": "95dcfa121ef81d2102705e865744cfa433dcecd4a582157881f94cbde339f73a",
+      "naglowki": [
+        "IMIĘ_PIERWSZE",
+        "PŁEĆ",
+        "LICZBA_WYSTĄPIEŃ"
+      ],
+      "schematPrzedPobraniem": [
+        "IMIĘ_PIERWSZE",
+        "PŁEĆ",
+        "LICZBA_WYSTĄPIEŃ"
+      ],
+      "liczbaWierszyPortalu": 28786,
+      "wiersze": 28786,
+      "lacznaLiczba": 22589659,
+      "pominieteTechniczne": 0
+    },
+    {
+      "id": "1159921",
+      "zbior": 1667,
+      "rodzaj": "drugie",
+      "tytul": "lista imion męskich w rejestrze PESEL stan na 20.01.2026 - imię drugie",
+      "data": "2026-01-20",
+      "adres": "https://api.dane.gov.pl/media/resources/20260130/10_-_Wykaz_imion_m%C4%99skich_os%C3%B3b_%C5%BCyj%C4%85cych_wg_pola_imi%C4%99_drugie_wyst%C4%99puj%C4%85cych_w_rejestrze_PESEL_bez_zgon%C3%B3w.csv",
+      "plik": "1159921.csv",
+      "bajty": 369863,
+      "sha256": "0593f9daddf1a90f188fc7ca7f1de8ea8f532c5fcaf7474210f2e0cacb38b89b",
+      "naglowki": [
+        "IMIĘ_DRUGIE",
+        "PŁEĆ",
+        "LICZBA_WYSTĄPIEŃ"
+      ],
+      "schematPrzedPobraniem": [
+        "IMIĘ_DRUGIE",
+        "PŁEĆ",
+        "LICZBA_WYSTĄPIEŃ"
+      ],
+      "liczbaWierszyPortalu": 16056,
+      "wiersze": 16056,
+      "lacznaLiczba": 10833041,
+      "pominieteTechniczne": 2
+    },
+    {
+      "id": "1159922",
+      "zbior": 1667,
+      "rodzaj": "drugie",
+      "tytul": "lista imion żeńskich w rejestrze PESEL stan na 20.01.2026 - imię drugie",
+      "data": "2026-01-20",
+      "adres": "https://api.dane.gov.pl/media/resources/20260130/10_-_Wykaz_imion_%C5%BCe%C5%84skich_os%C3%B3b_%C5%BCyj%C4%85cych_wg_pola_imi%C4%99_drugie_wyst%C4%99puj%C4%85cych_w_rejestrze_PESEL_bez_zgon%C3%B3w.csv",
+      "plik": "1159922.csv",
+      "bajty": 230839,
+      "sha256": "1cb07b820a3fb4ee67752dd3d06b29bd4308a292b1e507bfe79d95868b59a8d3",
+      "naglowki": [
+        "IMIĘ_DRUGIE",
+        "PŁEĆ",
+        "LICZBA_WYSTĄPIEŃ"
+      ],
+      "schematPrzedPobraniem": [
+        "IMIĘ_DRUGIE",
+        "PŁEĆ",
+        "LICZBA_WYSTĄPIEŃ"
+      ],
+      "liczbaWierszyPortalu": 12030,
+      "wiersze": 12030,
+      "lacznaLiczba": 11586278,
+      "pominieteTechniczne": 2
+    },
+    {
+      "id": "1148808",
+      "zbior": 1681,
+      "rodzaj": "nazwiska",
+      "tytul": "Nazwiska męskie - stan na 2026-01-20",
+      "data": "2026-01-20",
+      "adres": "https://api.dane.gov.pl/media/resources/20260128/2_-_nazwiska_m%C4%99skie-osoby_%C5%BCyj%C4%85ce.csv",
+      "plik": "1148808.csv",
+      "bajty": 5293415,
+      "sha256": "ce4238feda85e75c73b16a229eb8afc1dfccb8854a7809111ab85fb8672b62f4",
+      "naglowki": [
+        "NAZWISKO AKTUALNE",
+        "LICZBA"
+      ],
+      "schematPrzedPobraniem": [
+        "NAZWISKO AKTUALNE",
+        "LICZBA"
+      ],
+      "liczbaWierszyPortalu": 408182,
+      "wiersze": 408182,
+      "lacznaLiczba": 21197537,
+      "pominieteTechniczne": 0
+    },
+    {
+      "id": "1148811",
+      "zbior": 1681,
+      "rodzaj": "nazwiska",
+      "tytul": "Nazwiska żeńskie - stan na 2026-01-20",
+      "data": "2026-01-20",
+      "adres": "https://api.dane.gov.pl/media/resources/20260128/2_-_nazwiska_%C5%BCe%C5%84skie-osoby_%C5%BCyj%C4%85ce.csv",
+      "plik": "1148811.csv",
+      "bajty": 5592881,
+      "sha256": "c508680d084dd21949ca7c817339fd63d31342ee5318320c5266c6bf4909f6e6",
+      "naglowki": [
+        "NAZWISKO AKTUALNE",
+        "LICZBA"
+      ],
+      "schematPrzedPobraniem": [
+        "NAZWISKO AKTUALNE",
+        "LICZBA"
+      ],
+      "liczbaWierszyPortalu": 420082,
+      "wiersze": 420082,
+      "lacznaLiczba": 21560302,
+      "pominieteTechniczne": 0
+    }
+  ],
+  "indeks": {
+    "wersja": "2026-01-20-038a0861f016",
+    "csvBajty": 13140014,
+    "przedOptymalizacjaBajty": 12628365,
+    "indeksBajty": 8435154,
+    "gzipBajty": 2880202,
+    "imiona": 80087,
+    "nazwiska": 598476,
+    "sha256": "044542f45e77d6c396263370043a8f0ff7281a8be418b0c52ac5b6c494f1466d"
+  }
+}

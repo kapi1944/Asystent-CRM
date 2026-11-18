@@ -14,23 +14,31 @@ const katalog = sciezka.resolve(__dirname, "..");
     await strona.addInitScript(() => {
       const zapis = JSON.parse(localStorage.getItem("pamiec") || "{}");
       globalThis.liczbaZapisow = 0;
-      globalThis.chrome = { storage: { local: {
+      globalThis.chrome = { runtime: { getManifest: () => ({ version: "1.1.0" }) }, storage: { local: {
         get: async () => zapis,
         set: async dane => { globalThis.liczbaZapisow++; Object.assign(zapis, dane); localStorage.setItem("pamiec", JSON.stringify(zapis)); },
         remove: async klucz => { delete zapis[klucz]; }
       } } };
     });
     const uruchom = async () => {
-      for (const nazwa of ["uczestnicy.js", "zgloszenia.js", "dom.js", "diagnostyka.js", "dokumenty.js", "panel.js"]) await strona.addScriptTag({ path: sciezka.join(katalog, nazwa) });
+      await require("./style.cjs")(strona);
+      for (const nazwa of ["slowniki-pesel-dane.js", "slowniki-pesel.js", "uczestnicy.js", "statusy.js", "zgloszenia.js", "dom.js", "diagnostyka.js", "dokumenty.js", "panel.js"]) await strona.addScriptTag({ path: sciezka.join(katalog, nazwa) });
       await strona.locator("#asystent-crm-panel").waitFor();
+      await strona.evaluate(() => AsystentCRM.gotowoscPanelu);
     };
     const panel = strona.locator("#asystent-crm-panel");
     const pozycja = () => panel.boundingBox();
     const przeciagnij = async (x, y) => {
-      const uchwyt = await panel.locator(await panel.locator("#panel").isVisible() ? "header strong" : "#rozwin").boundingBox();
-      await strona.mouse.move(uchwyt.x + 20, uchwyt.y + 10);
+      const kontrolkaUchwytu = panel.locator(await panel.locator("#panel").isVisible() ? "header strong" : "#rozwin");
+      // Widoczny panel może jeszcze kończyć animację rozwijania; hover czeka na stabilne położenie.
+      await kontrolkaUchwytu.hover();
+      const uchwyt = await kontrolkaUchwytu.boundingBox();
+      // W wąskim nagłówku stałe przesunięcie 20 px może wskazać sąsiedni przycisk.
+      const poczatekX = uchwyt.x + Math.min(20, uchwyt.width / 2);
+      const poczatekY = uchwyt.y + Math.min(10, uchwyt.height / 2);
+      await strona.mouse.move(poczatekX, poczatekY);
       await strona.mouse.down();
-      await strona.mouse.move(uchwyt.x + 20 + x, uchwyt.y + 10 + y, { steps: 5 });
+      await strona.mouse.move(poczatekX + x, poczatekY + y, { steps: 5 });
       await strona.mouse.up();
     };
     const wEkranie = async () => {
@@ -46,6 +54,30 @@ const katalog = sciezka.resolve(__dirname, "..");
     sprawdz.equal(poczatkowa.x, 900);
     sprawdz.equal(poczatkowa.y, 12);
     sprawdz.equal(await panel.evaluate(wezel => getComputedStyle(wezel).position), "fixed");
+    sprawdz.equal(await panel.locator("#skala-wartosc").textContent(), "90%");
+    sprawdz.equal(await panel.locator("#narzedzia-diagnostyczne").evaluate(wezel => wezel.open), false);
+    sprawdz.equal(await panel.locator("#skala-domyslna").getAttribute("aria-label"), "Przywróć skalę 100%");
+    await panel.locator("#skala-zwieksz").click();
+    sprawdz.equal(await panel.locator("#skala-wartosc").textContent(), "100%");
+    sprawdz.equal(await panel.locator("#tresc").evaluate(wezel => wezel.style.zoom), "1");
+    sprawdz.equal(await strona.evaluate(() => document.body.style.zoom), "", "skala nie zmienia strony CRM");
+    sprawdz.equal(await strona.evaluate(() => JSON.parse(localStorage.getItem("pamiec")).asystentUstawienia.skalaPaneluPlywajacego), 100);
+    await panel.locator("#skala-zmniejsz").click();
+    await panel.locator("#skala-zmniejsz").click();
+    sprawdz.equal(await panel.locator("#skala-wartosc").textContent(), "80%");
+    await panel.locator("#skala-zmniejsz").click();
+    sprawdz.equal(await panel.locator("#skala-wartosc").textContent(), "70%");
+    sprawdz.equal(await panel.locator("#skala-zmniejsz").isDisabled(), true);
+    await panel.locator("#skala-zwieksz").click();
+    await panel.locator("#skala-zwieksz").click();
+    await panel.locator("#skala-zwieksz").click();
+    await panel.locator("#skala-zwieksz").click();
+    await panel.locator("#skala-zwieksz").click();
+    sprawdz.equal(await panel.locator("#skala-wartosc").textContent(), "120%");
+    sprawdz.equal(await panel.locator("#skala-zwieksz").isDisabled(), true);
+    await panel.locator("#skala-domyslna").click();
+    await strona.reload(); await uruchom();
+    sprawdz.equal(await panel.locator("#skala-wartosc").textContent(), "100%", "skala zostaje odtworzona po ponownym otwarciu");
     await przeciagnij(-300, 80);
     sprawdz.equal((await pozycja()).x, 600);
     sprawdz.equal((await pozycja()).y, 92);
@@ -144,21 +176,39 @@ const katalog = sciezka.resolve(__dirname, "..");
     await ustawStan(370, 680);
     await panel.locator("#kolejnosc").selectOption("imie-nazwisko");
     await panel.locator("#faktyczna").fill("Jan Kowalski\tjan.kowalski@example.pl\nAnna Nowak\tanna.nowak@example.pl");
+    await panel.locator("#skala-zwieksz").click();
+    sprawdz.equal(await panel.locator("#faktyczna").inputValue(), "Jan Kowalski\tjan.kowalski@example.pl\nAnna Nowak\tanna.nowak@example.pl", "zmiana skali zachowuje edytowane pole");
     await panel.locator("#analizuj-liste").click();
+    sprawdz.equal(await panel.locator("#alert").textContent(), "✓ Lista przeanalizowana");
+    sprawdz.match(await panel.locator("#alert").getAttribute("title"), /Lista przeanalizowana.*Podgląd jest gotowy/);
     const tabelaPodgladu = panel.locator("#podglad-importu table");
     sprawdz.deepEqual(await tabelaPodgladu.locator("th").allTextContents(), ["LP", "⇄", "Imię", "Nazwisko", "E-mail", "Status", "Akcje"]);
     const przewijanie = panel.locator(".przewijanie-tabeli");
-    sprawdz.equal(await przewijanie.evaluate(wezel => wezel.scrollWidth > wezel.clientWidth), true);
+    sprawdz.equal(await przewijanie.evaluate(wezel => wezel.scrollWidth <= wezel.clientWidth), true, "wąski panel korzysta z kart bez przewijania poziomego");
     await tabelaPodgladu.scrollIntoViewIfNeeded();
+    await panel.locator("#skala-zmniejsz").click();
+    sprawdz.equal(await panel.locator("#skala-wartosc").textContent(), "90%");
+    await panel.screenshot({ path: sciezka.join(__dirname, "panel-skala-90.png") });
+    await panel.locator("#skala-domyslna").click();
+    await panel.screenshot({ path: sciezka.join(__dirname, "panel-skala-100.png") });
+    for (let krok = 0; krok < 3; krok++) await panel.locator("#skala-zmniejsz").click();
+    sprawdz.equal(await panel.locator("#skala-wartosc").textContent(), "70%");
+    await panel.screenshot({ path: sciezka.join(__dirname, "panel-skala-70.png") });
+    await panel.locator("#skala-domyslna").click();
+    const naglowekDiagnostyki = panel.locator("#narzedzia-diagnostyczne > summary");
+    await naglowekDiagnostyki.scrollIntoViewIfNeeded();
+    await naglowekDiagnostyki.click();
+    await panel.screenshot({ path: sciezka.join(__dirname, "panel-diagnostyka.png") });
+    await naglowekDiagnostyki.click();
+    await panel.locator("#skala-zmniejsz").click();
     await panel.screenshot({ path: sciezka.join(__dirname, "panel-resize-domyslny.png") });
     await przeciagnij(300, 0);
     await zmienRozmiar("W", -330, 0);
     sprawdz.equal((await pozycja()).width, 700);
-    sprawdz.equal(await przewijanie.evaluate(wezel => wezel.scrollWidth <= wezel.clientWidth), true);
-    sprawdz.equal(await panel.locator(".tresc").evaluate(wezel => wezel.scrollWidth <= wezel.clientWidth), true);
-    const szerokosci = await tabelaPodgladu.locator("th").evaluateAll(komorki => komorki.map(komorka => komorka.getBoundingClientRect().width));
-    sprawdz.ok(szerokosci[0] < 40 && szerokosci[1] < 40, "LP i zamiana pozostają wąskie");
-    sprawdz.ok(szerokosci[2] > szerokosci[5] && szerokosci[3] > szerokosci[6] && szerokosci[4] > szerokosci[6], "miejsce przeznaczono na imię, nazwisko i e-mail: " + szerokosci);
+    sprawdz.equal(await przewijanie.evaluate(wezel => wezel.scrollWidth <= wezel.clientWidth), true,
+      JSON.stringify(await przewijanie.evaluate(wezel => ({ widok: wezel.clientWidth, zawartosc: wezel.scrollWidth, tabela: wezel.querySelector("table").getBoundingClientRect().width }))));
+    sprawdz.equal(await panel.locator("#obszar-przewijania").evaluate(wezel => wezel.scrollWidth <= wezel.clientWidth), true);
+    sprawdz.equal(await tabelaPodgladu.locator("tbody tr").first().evaluate(wiersz => getComputedStyle(wiersz).display), "table-row", "szeroki układ korzysta z kompensowanej szerokości przy skali 90%");
     const przyciskZamiany = await tabelaPodgladu.locator("button.zamiana-nazwy").first().boundingBox();
     const komorkaZamiany = await tabelaPodgladu.locator("td:nth-child(2)").first().boundingBox();
     sprawdz.ok(Math.abs(przyciskZamiany.width - przyciskZamiany.height) < 1, "kwadratowy przycisk");

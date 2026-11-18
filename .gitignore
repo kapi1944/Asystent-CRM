@@ -1,0 +1,9 @@
+# Paczki są przygotowywane lokalnie; publikacja pozostaje osobną decyzją.
+/wydania/
+# Tymczasowe profile testowe mogą zawierać pamięć przeglądarki.
+/testy/.profil-*/
+# Nie umieszczaj poświadczeń w publicznym repozytorium.
+.env
+.env.*
+*.pem
+*.key

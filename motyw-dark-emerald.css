@@ -1,0 +1,251 @@
+/* Wyłącznie prezentacja ekranowa. Reguły nie zmieniają geometrii CRM. */
+@media screen {
+  html[data-asystent-crm-motyw="dark-emerald"] {
+    color-scheme: dark;
+    background-color: var(--emerald-bg) !important;
+    color: var(--emerald-text);
+
+    & body, & :is(.body, .main, .body_foot) {
+      background-color: var(--emerald-bg) !important; color: var(--emerald-text);
+    }
+    /* Tylko powierzchnie powłoki i formularzy, bez ikon, logo i treści dokumentów. */
+    & body, & :is(.body, .main, .body_foot, .top, .w_top, .menu, .sub_menu, #menu, #menu23, .uwagi_pop, .ui-dialog, .ui-dialog-content, .lista, .lista2, .text_tbl),
+    & :is(.main, .body) :is(fieldset, input:not([type="image"]):not([type="checkbox"]):not([type="radio"]):not(.chosen-search input, .chzn-search input), textarea, select),
+    & :is(.body, .main, .body_foot, .top, .w_top, .menu, .sub_menu, #menu, #menu23)::before,
+    & :is(.body, .main, .body_foot, .top, .w_top, .menu, .sub_menu, #menu, #menu23)::after {
+      background-image: none !important;
+    }
+    & :is(.lista, .lista2, .text_tbl, .uwagi_pop, .sub_menu, #menu, #menu23, .ui-dialog, .ui-dialog-content):not([data-asystent-motyw-tlo="funkcyjne"]) {
+      background-color: var(--emerald-surface); color: var(--emerald-text); border-color: var(--emerald-border);
+    }
+    & :is(.top, .w_top, .menu, .main_menu, .ui-dialog-titlebar) {
+      background-color: var(--emerald-header) !important; color: var(--emerald-text); border-color: var(--emerald-border);
+    }
+    & :is(.main_menu_act, .menu a:hover, .main_menu:hover, .sub_menu a:hover) {
+      background-color: var(--emerald-selected) !important; color: var(--emerald-text) !important;
+    }
+    & :is(.menu a.main_menu, .menu a.main_menu_act):is(:hover, :focus-visible, .main_menu_act) {
+      background-color: var(--emerald-selected) !important; color: var(--emerald-text) !important;
+    }
+    & :is(.icon_des, .td, .tdr, .tdc2, .tbr) { color: var(--emerald-text); border-color: var(--emerald-border); }
+    & a:not([style*="color" i]):not([color]) { color: var(--emerald-link); }
+    & a:visited:not([style*="color" i]):not([color]) { color: var(--emerald-link); }
+    & a[href]:hover { color: var(--emerald-link-najechanie); text-decoration: underline; }
+    & :is(.lista, .lista2, .text_tbl) a[href] { color: var(--emerald-link) !important; }
+    & :is(.lista, .lista2, .text_tbl) a[href]:hover { color: var(--emerald-link-najechanie) !important; }
+
+    /* Breadcrumbs: oryginalne odnośniki zostają, a stare strzałki zastępują CSS chevrony. */
+    & ul.sub_menu {
+      display: flex; align-items: center; gap: 0; box-sizing: border-box;
+      width: fit-content; max-width: 100%; min-width: 0; overflow: hidden;
+      padding: 4px 8px; margin: 6px 0; white-space: nowrap;
+      border: 1px solid var(--emerald-border); border-radius: 6px;
+      background: var(--emerald-surface) !important; color: var(--emerald-text);
+    }
+    & ul.sub_menu > li:has(> .arr) { display: none; }
+    & ul.sub_menu > li:has(> a) { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; }
+    & ul.sub_menu > li:has(> a) ~ li:has(> a)::before {
+      content: "›"; flex: 0 0 auto; padding: 0 8px; color: var(--emerald-text-muted);
+      font-size: 17px; line-height: 1;
+    }
+    & ul.sub_menu > li > a {
+      display: block; min-width: 0; max-width: clamp(84px, 18vw, 220px);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      padding: 4px 6px; border-radius: 4px; color: var(--emerald-text-muted) !important;
+      text-decoration: none;
+    }
+    & ul.sub_menu > li:last-child > a,
+    & ul.sub_menu > li:last-child > :is(span, strong) {
+      max-width: clamp(120px, 34vw, 420px); color: var(--emerald-text) !important;
+      font-weight: 600; box-shadow: inset 0 -2px var(--emerald-focus);
+    }
+    & ul.sub_menu > li > a:is(:hover, :focus-visible) {
+      background-color: var(--emerald-hover); color: var(--emerald-text) !important;
+    }
+
+    /* Jawne kolorowe tła CRM pozostają; zmieniamy jedynie ich kontrast tekstu. */
+    & [data-asystent-motyw-tlo="neutralne"]:not(td, th, tr) { background-color: var(--emerald-surface) !important; color: var(--emerald-text) !important; }
+    & [data-asystent-motyw-tekst="ciemny"] { --asystent-motyw-tekst: #000000; }
+    & [data-asystent-motyw-tekst="jasny"] { --asystent-motyw-tekst: #FFFFFF; }
+    & [data-asystent-motyw-tekst], & [data-asystent-motyw-tekst] :is(td, th, a, span, font, b, strong, em, i, small, label) {
+      color: var(--asystent-motyw-tekst) !important;
+    }
+    & [data-asystent-motyw-tekst] a[href], & [data-asystent-motyw-tekst] a[href]:hover { color: var(--asystent-motyw-tekst) !important; }
+    & :is(.body, .main, .body_foot)[data-asystent-motyw-tlo="neutralne"] { background-color: var(--emerald-bg) !important; }
+    & :is(.top, .w_top, .menu, .main_menu)[data-asystent-motyw-tlo="neutralne"] { background-color: var(--emerald-header) !important; }
+
+    /* Klasy CRM i neutralne inline nie wykluczają komórki z ciemnej palety. */
+    & :is(.lista, .lista2, .text_tbl) { --asystent-motyw-tekst: var(--emerald-text); }
+    & :is(.lista, .lista2, .text_tbl) :is(td, th) { border-color: var(--emerald-border) !important; }
+    & :is(.lista, .lista2, .text_tbl) tr:not([data-asystent-motyw-tlo="funkcyjne"]) {
+      background-color: var(--emerald-surface) !important; color: var(--emerald-text) !important;
+    }
+    & :is(.lista, .lista2, .text_tbl) tr:nth-child(even):not([data-asystent-motyw-tlo="funkcyjne"]) { background-color: var(--emerald-bg) !important; }
+    & :is(.lista, .lista2, .text_tbl) td:not([data-asystent-motyw-tlo="funkcyjne"]) {
+      background-color: inherit !important; color: var(--asystent-motyw-tekst) !important;
+    }
+    & :is(.lista, .lista2, .text_tbl) td :is(font, span:not(.ikona-crm), small, b, strong, em, i) { color: var(--asystent-motyw-tekst) !important; }
+    & :is(.lista, .lista2, .text_tbl) th:not([data-asystent-motyw-tlo="funkcyjne"]),
+    & :is(.lista, .lista2, .text_tbl) thead tr:not([data-asystent-motyw-tlo="funkcyjne"]) {
+      background-color: var(--emerald-header) !important; color: var(--emerald-text) !important;
+    }
+    & :is(.lista, .lista2, .text_tbl) tr:hover > :is(td, th) { outline: 1px solid var(--emerald-border); outline-offset: -1px; }
+    & :is(.lista, .lista2, .text_tbl) tr:not([data-asystent-motyw-tlo="funkcyjne"]):hover { background-color: var(--emerald-hover) !important; }
+    & :is(.lista, .lista2, .text_tbl) tr:is([aria-selected="true"], :has(input[type="checkbox"]:checked)):not([data-asystent-motyw-tlo="funkcyjne"]) {
+      background-color: var(--emerald-selected) !important;
+    }
+    & tr[aria-selected="true"] > :is(td, th), & tr:has(input[type="checkbox"]:checked) > :is(td, th) {
+      box-shadow: inset 0 2px var(--emerald-focus), inset 0 -2px var(--emerald-focus);
+    }
+
+    & :is(input:where(:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="image"]):not([type="color"]):not([type="range"])), select, textarea) {
+      background-color: var(--emerald-surface-alt) !important; color: var(--emerald-text) !important; border-color: var(--emerald-border) !important;
+    }
+    & :is(input, textarea)::placeholder { color: var(--emerald-text-muted); opacity: 1; }
+    & :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--emerald-focus); }
+    & :is(button:not(.asystent-opiekunowie > button), input:is([type="button"], [type="submit"], [type="reset"]), .btn_ok4, .btn_ok44) {
+      background-color: var(--emerald-accent) !important; color: var(--emerald-text) !important; border-color: var(--emerald-focus) !important;
+    }
+    & :is(button:not(.asystent-opiekunowie > button), input:is([type="button"], [type="submit"], [type="reset"]), .btn_ok4, .btn_ok44):is(:hover, :active):enabled { background-color: var(--emerald-selected) !important; }
+    & :is(input, select, textarea, button):disabled { color: var(--emerald-tekst-nieaktywny) !important; opacity: 1; -webkit-text-fill-color: currentColor; cursor: not-allowed; }
+    & :is(fieldset, legend, label) { color: var(--emerald-text); border-color: var(--emerald-border); }
+    & :is(input, select, textarea)[aria-invalid="true"] {
+      border-color: var(--emerald-error) !important; outline: 1px solid var(--emerald-error);
+    }
+    @supports selector(:user-invalid) {
+      & :is(input, select, textarea):user-invalid { border-color: var(--emerald-error) !important; outline: 1px solid var(--emerald-error); }
+    }
+    & :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--emerald-focus); outline-offset: 2px; }
+    & .info_green2 { background-color: var(--emerald-success-bg) !important; color: var(--emerald-success) !important; border-color: var(--emerald-success); }
+    & :is(.error, .blad, .ui-state-error, [data-status-typ="ERROR"]) { background-color: var(--emerald-error-bg) !important; color: var(--emerald-error) !important; }
+    & :is(.warning, .ostrzezenie, [data-status-typ="WARNING"]) { background-color: var(--emerald-warning-bg) !important; color: var(--emerald-warning) !important; }
+    & :is(.info, [data-status-typ="INFO"]) { background-color: var(--emerald-info-bg) !important; color: var(--emerald-info) !important; }
+    & tr.asystent-crm-zgodny, & .asystent-crm-autofill-komorka { --asystent-motyw-tekst: var(--emerald-success); }
+    & tr.asystent-crm-weryfikacja { --asystent-motyw-tekst: var(--emerald-warning); }
+    & tr.asystent-crm-brak { --asystent-motyw-tekst: var(--emerald-error); }
+    & tr.asystent-crm-zgodny > :is(td, th):not([data-asystent-motyw-tlo="funkcyjne"]), & .asystent-crm-autofill-komorka { background-color: var(--emerald-success-bg) !important; color: var(--emerald-success) !important; }
+    & tr.asystent-crm-weryfikacja > :is(td, th):not([data-asystent-motyw-tlo="funkcyjne"]) { background-color: var(--emerald-warning-bg) !important; color: var(--emerald-warning) !important; }
+    & tr.asystent-crm-brak > :is(td, th):not([data-asystent-motyw-tlo="funkcyjne"]) { background-color: var(--emerald-error-bg) !important; color: var(--emerald-error) !important; }
+    & tr:is(.asystent-crm-zgodny, .asystent-crm-weryfikacja, .asystent-crm-brak) > :is(td, th) a[href],
+    & :is(.info_green2, .error, .blad, .ui-state-error, .warning, .ostrzezenie, .info, [data-status-typ]) a[href] { color: inherit !important; }
+
+    /* Obie konwencje nazw Chosen; powierzchnie wyników mają własne tło. */
+    & :is(.chosen-container, .chzn-container) { color: var(--emerald-text); }
+    & :is(.chosen-container, .chzn-container) :is(.chosen-single, .chzn-single, .chosen-choices, .chzn-choices, .search-choice) {
+      background: var(--emerald-surface-alt) !important; color: var(--emerald-text) !important; border-color: var(--emerald-border) !important; box-shadow: none;
+    }
+    & :is(.chosen-drop, .chzn-drop, .chosen-results, .chzn-results),
+    & :is(.chosen-results, .chzn-results) li {
+      background: var(--emerald-surface) !important; color: var(--emerald-text) !important; border-color: var(--emerald-border) !important; opacity: 1;
+    }
+    & :is(.chosen-container, .chzn-container) :is(.chosen-search, .chzn-search, .chosen-search input, .chzn-search input, .search-field input) {
+      background-color: var(--emerald-surface-alt) !important; color: var(--emerald-text) !important; border-color: var(--emerald-border) !important;
+    }
+    & :is(.chosen-single, .chzn-single) span { color: var(--emerald-text) !important; }
+    & :is(.chosen-results, .chzn-results) li.active-result:hover { background: var(--emerald-hover) !important; }
+    & :is(.chosen-results, .chzn-results) li:is(.highlighted, .result-selected),
+    & :is(.chosen-results, .chzn-results) li:is(.highlighted, .result-selected):hover {
+      background: var(--emerald-selected) !important; color: var(--emerald-text) !important;
+    }
+    & :is(.chosen-results, .chzn-results) li:is(.disabled-result, .no-results, .group-result) {
+      background: var(--emerald-surface) !important; color: var(--emerald-text-muted) !important;
+    }
+    & :is(.chosen-container, .chzn-container) .asystent-klient-nip { color: var(--emerald-text-muted) !important; }
+    & :is(.chosen-disabled, .chzn-disabled) { opacity: 1 !important; }
+    & :is(.chosen-disabled, .chzn-disabled) :is(.chosen-single, .chzn-single, .chosen-choices, .chzn-choices) { color: var(--emerald-tekst-nieaktywny) !important; border-style: dashed; }
+    & :is(.chosen-disabled, .chzn-disabled) :is(.chosen-single, .chzn-single) span { color: var(--emerald-tekst-nieaktywny) !important; }
+    & :is(.chosen-results, .chzn-results) .result-selected { text-decoration: underline; }
+    & .chosen-container :is(.chosen-single div b, .search-choice-close, .chosen-single abbr) { background-image: none !important; color: var(--emerald-text); }
+    & .chosen-container .chosen-single div b::after { content: "▾"; }
+    & .chosen-container :is(.search-choice-close, .chosen-single abbr)::after { content: "×"; }
+    & :is(.chosen-container-active, .chzn-container-active) :is(.chosen-single, .chzn-single, .chosen-choices, .chzn-choices),
+    & :is(.chosen-search, .chzn-search) input:focus { outline: 2px solid #58B88B; outline-offset: 1px; }
+    & select :is(option, optgroup) { background-color: var(--emerald-surface); color: var(--emerald-text); }
+
+    & :is(.ui-datepicker, #ui-datepicker-div, #ui-datepicker-div.asystent-crm-kalendarz) { background: var(--emerald-surface) !important; color: var(--emerald-text) !important; border-color: var(--emerald-border); }
+    & :is(.ui-datepicker, #ui-datepicker-div) .ui-datepicker-header { background: var(--emerald-header) !important; color: var(--emerald-text); border-color: var(--emerald-border); }
+    & :is(.ui-datepicker, #ui-datepicker-div) :is(th, .ui-datepicker-title, .ui-datepicker-week-end) { color: var(--emerald-text-muted); }
+    & :is(.ui-datepicker, #ui-datepicker-div) th { background: var(--emerald-surface) !important; }
+    & :is(.ui-datepicker, #ui-datepicker-div) :is(td, td a, td span, .ui-state-default) {
+      background: var(--emerald-surface-alt) !important; color: var(--emerald-text) !important; border-color: var(--emerald-border) !important;
+    }
+    & :is(.ui-datepicker, #ui-datepicker-div) :is(.asystent-przeszla, .asystent-weekend, .ui-state-disabled) :is(a, span) { color: var(--emerald-text-muted) !important; }
+    & :is(.ui-datepicker, #ui-datepicker-div) .ui-state-disabled { opacity: 1; }
+    & :is(.ui-datepicker, #ui-datepicker-div) .ui-datepicker-today :is(a, span) { outline: 1px solid var(--emerald-focus); outline-offset: -1px; }
+    & :is(.ui-datepicker, #ui-datepicker-div) :is(.ui-state-active, .ui-state-highlight, .ui-datepicker-current-day a, .ui-datepicker-range a) { background: var(--emerald-selected) !important; color: var(--emerald-text) !important; }
+    & :is(.ui-datepicker, #ui-datepicker-div) :is(.ui-state-active, .ui-datepicker-current-day a) { border-color: var(--emerald-focus) !important; box-shadow: inset 0 0 0 1px var(--emerald-focus); }
+    & :is(.ui-datepicker, #ui-datepicker-div) td a:hover { background: var(--emerald-hover) !important; }
+    & :is(.ui-datepicker, #ui-datepicker-div) :is(.ui-datepicker-prev, .ui-datepicker-next) { color: var(--emerald-text) !important; }
+    & :is(.ui-datepicker, #ui-datepicker-div) :is(.ui-datepicker-prev, .ui-datepicker-next):hover { background: var(--emerald-hover) !important; border-color: var(--emerald-border); }
+    & :is(.ui-datepicker, #ui-datepicker-div) :is(.ui-datepicker-prev, .ui-datepicker-next) span { background-image: none; }
+    & :is(.ui-datepicker, #ui-datepicker-div) .ui-datepicker-prev::before { content: "‹"; }
+    & :is(.ui-datepicker, #ui-datepicker-div) .ui-datepicker-next::before { content: "›"; }
+    & :is(.ui-datepicker, #ui-datepicker-div) :is(.ui-datepicker-prev, .ui-datepicker-next)::before { position: absolute; inset: 0; text-align: center; color: var(--emerald-text); font: bold 18px/1.2 Arial; }
+
+    /* Przyciski nawigacji bocznej: obramowanie nie rusza grafik ikon ani geometrii. */
+    & .menu a:is(.main_menu, .main_menu_act) {
+      box-sizing: border-box; margin: 2px; border: 1px solid #B8D0C4 !important;
+      border-radius: 4px; background-color: #344A42 !important; color: #FFFFFF !important;
+      text-decoration: none;
+    }
+    & .menu a:is(.main_menu, .main_menu_act):is(:hover, :focus-visible) {
+      background-color: #456456 !important; color: #FFFFFF !important;
+    }
+    & .menu a.main_menu_act {
+      background-color: #22543B !important; border-color: #D0E4DA !important;
+    }
+    & .menu a.main_menu_act:is(:hover, :focus-visible, .main_menu_act) {
+      background-color: #22543B !important; border-color: #D0E4DA !important;
+    }
+    & .menu a.main_menu_act:is(:hover, :focus-visible) { background-color: #22543B !important; }
+    & .menu a:is(.main_menu, .main_menu_act) .icon_des { color: #FFFFFF !important; }
+
+    /* Akcje w nagłówku są ograniczone do tabeli wewnątrz .top > .lista. */
+    & .top > .lista > table .tdc2 :is(a[href], button, input:is([type="button"], [type="submit"])) {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      box-sizing: border-box; min-height: 32px; margin: 2px 3px; padding: 4px 9px;
+      border: 1px solid #B8D0C4 !important; border-radius: 5px;
+      background-color: #282D31 !important; color: #E9F0EC !important;
+      font-size: 12px; line-height: 1.2; text-align: center; text-decoration: none;
+      white-space: nowrap; vertical-align: middle; cursor: pointer;
+    }
+    & .top > .lista > table .tdc2 :is(a[href], button, input:is([type="button"], [type="submit"])) img {
+      display: block; flex: 0 0 auto;
+    }
+    & .top > .lista > table .tdc2 :is(a[href], button, input:is([type="button"], [type="submit"])) :is(span, font, small, b, strong, em, i) {
+      color: inherit !important;
+    }
+    & .top > .lista > table .tdc2 :is(a[href], button, input:is([type="button"], [type="submit"])):is(:hover, :focus-visible) {
+      background-color: #394940 !important; border-color: #D0E4DA !important;
+    }
+    & .top > .lista > table tr > .tdc2:last-child :is(a[href], button, input:is([type="button"], [type="submit"])):last-of-type {
+      background-color: #352D2F !important; border-color: #C98989 !important; color: #F5D4D4 !important;
+    }
+    & .top > .lista > table tr > .tdc2:last-child :is(a[href], button, input:is([type="button"], [type="submit"])):last-of-type :is(span, font, small, b, strong, em, i) {
+      color: inherit !important;
+    }
+    & .top > .lista > table tr > .tdc2:last-child :is(a[href], button, input:is([type="button"], [type="submit"])):last-of-type:is(:hover, :focus-visible) {
+      background-color: #453638 !important; border-color: #D7A1A1 !important;
+    }
+    & .top > .lista { max-width: 100%; min-width: 0; box-sizing: border-box; }
+    /* Tylko powłoka głównego wiersza akcji, bez zagnieżdżonego okna Uwagi. */
+    & .top > .lista,
+    & .top > .lista > table,
+    & .top > .lista > table > tbody,
+    & .top > .lista > table > tbody > tr,
+    & .top > .lista > table > tbody > tr:nth-child(even),
+    & .top > .lista > table > tbody > tr:hover,
+    & .top > .lista > table > tbody > tr > td {
+      background-color: var(--emerald-header) !important; background-image: none !important;
+    }
+
+    @media (max-width: 760px) {
+      & .top > .lista { float: none; clear: both; width: 100%; margin-top: 8px; }
+      & .top > .lista > table { display: block; width: 100%; max-width: 100%; }
+      & .top > .lista > table > tbody { display: block; }
+      & .top > .lista > table > tbody > tr { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+      & .top > .lista > table > tbody > tr > .tdc2 { display: block; padding: 0; }
+    }
+  }
+}
+/* Wszystkie reguły powyżej są w @media screen — druk używa oryginalnych CSS CRM. */

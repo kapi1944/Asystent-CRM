@@ -1,33 +1,53 @@
 {
   "manifest_version": 3,
   "name": "ASYSTENT CRM",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Lokalny asystent CRM SEMPER: porównanie uczestników i przygotowanie danych zgłoszenia.",
   "permissions": [
-    "storage"
+    "storage",
+    "sidePanel"
   ],
   "background": { "service_worker": "tlo.js" },
+  "minimum_chrome_version": "116",
+  "action": { "default_title": "Otwórz Asystenta CRM" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "options_ui": { "page": "ustawienia.html", "open_in_tab": true },
   "content_scripts": [
+    {
+      "matches": ["https://crm-semper.pl/cmr/wavepanel/*"],
+      "js": ["motyw-crm.js"],
+      "css": ["motyw-paleta.css", "motyw-dark-emerald.css"],
+      "run_at": "document_start"
+    },
     {
       "matches": [
         "https://crm-semper.pl/cmr/wavepanel/*"
       ],
       "js": [
+        "slowniki-pesel-dane.js",
+        "slowniki-pesel.js",
         "uczestnicy.js",
+        "statusy.js",
         "zgloszenia.js",
+        "termin-formularz.js",
+        "szkolenia-dopasowania.js",
+        "szkolenia-zamkniete.js",
         "dom.js",
         "diagnostyka.js",
+        "logo-crm.js",
         "dokumenty.js",
-        "panel.js"
+        "panel.js",
+        "kontroler-panelu.js"
       ],
       "css": [
-        "wyroznienia.css"
+        "wyroznienia.css",
+        "logo-crm.css"
       ],
       "run_at": "document_idle"
     },
     {
       "matches": ["https://crm-semper.pl/cmr/wavepanel/szko.php*", "https://crm-semper.pl/cmr/wavepanel/szko_term_adm.php*"],
-      "js": ["kalendarz.js", "kalendarz-crm.js"],
+      "js": ["termin-formularz.js", "kalendarz.js", "kalendarz-crm.js"],
       "css": ["kalendarz.css"],
       "world": "MAIN",
       "run_at": "document_start"
@@ -37,6 +57,23 @@
       "js": ["szablony-crm.js", "wybor-klienta.js"],
       "css": ["wybor-klienta.css"],
       "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://crm-semper.pl/cmr/wavepanel/szko.php*"],
+      "js": ["opiekunowie-crm.js"],
+      "css": ["opiekunowie.css"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://crm-semper.pl/cmr/wavepanel/szko.php*"],
+      "js": ["opiekunowie-ustawienia.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://crm-semper.pl/cmr/wavepanel/szko.php*", "https://crm-semper.pl/cmr/wavepanel/szko_term_adm.php*"],
+      "js": ["kalendarz-ustawienia.js"],
       "run_at": "document_start"
     }
   ]
