@@ -30,6 +30,8 @@ testuj("Klienci o identycznej nazwie i różnych NIP wymagają ręcznego wyboru"
   sprawdz.deepEqual(d.opisKlienta(baza[0]), { nazwa: "Lubuski Urząd Wojewódzki", nip: "1234563218", dodatkowe: "Gorzów" });
   sprawdz.equal(d.wybierz(wynik, 1).wybor.identyfikator, "2");
   sprawdz.equal(d.wybierz(wynik, 5).wybor, null);
+  const trzeci = { identyfikator: "3", nazwa: "Lubuski Urząd Wojewódzki w Gorzowie" };
+  sprawdz.deepEqual(d.dopasujKlienta("Lubuski Urząd Wojewódzki", [...baza, trzeci]).kandydaci, [...baza, trzeci]);
   sprawdz.equal(d.dopasujKlienta("Nieznany", baza).status, "brak"); // brak = bez automatycznego tworzenia klienta
 });
 
@@ -43,6 +45,9 @@ testuj("Trener: samo nazwisko, ignorowanie SEMPER/IIST/SD, wielu o tym samym naz
   sprawdz.equal(wynik.wybor, null);
   sprawdz.equal(d.dopasujTrenera("Nowak", baza).status, "jedno");
   sprawdz.equal(d.dopasujTrenera("Kot", baza).status, "brak");
+  sprawdz.equal(d.dopasujTrenera("Potok", [{ nazwa: "Potok Nowak" }]).status, "brak");
+  sprawdz.equal(d.dopasujTrenera("Potok", [{ nazwa: "Anna Potok-Kowalska" }]).status, "podobne");
+  sprawdz.equal(d.dopasujTrenera("van der Meer", [{ nazwa: "Jan van der Meer" }]).status, "jedno");
 });
 
 testuj("Miejscowość: skróty, niejednoznaczność i zachowanie oryginału", () => {

@@ -13,15 +13,22 @@
     const termin = rozpoznajNowyTermin();
     const jquery = globalThis.jQuery;
     if (!termin || zdarzenie.target !== termin.formularz || typeof zdarzenie.detail !== "string" ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(zdarzenie.detail) || !jquery?.datepicker || termin.poleOd.value) return;
-    const instancja = jquery.data(termin.poleOd, "datepicker");
-    if (instancja?.input?.[0] !== termin.poleOd) return;
+        zdarzenie.detail.length > 200 || !jquery?.datepicker) return;
     try {
-      const data = jquery.datepicker.parseDate("yy-mm-dd", zdarzenie.detail);
-      if (!data || jquery.datepicker.formatDate("yy-mm-dd", data) !== zdarzenie.detail) return;
-      const kalendarz = jquery(termin.poleOd);
+      const iso = /^\d{4}-\d{2}-\d{2}$/;
+      const zakres = iso.test(zdarzenie.detail) ? null : JSON.parse(zdarzenie.detail);
+      if (zakres ? !["od", "do"].includes(zakres.pole) || !iso.test(zakres.data) || !iso.test(zakres.poczatek) ||
+          !iso.test(zakres.koniec) || zakres.poczatek > zakres.koniec ||
+          zakres.data !== (zakres.pole === "od" ? zakres.poczatek : zakres.koniec) : termin.poleOd.value) return;
+      const pole = zakres?.pole === "do" ? termin.poleDo : termin.poleOd;
+      const instancja = jquery.data(pole, "datepicker");
+      if (instancja?.input?.[0] !== pole) return;
+      const tekst = zakres?.data ?? zdarzenie.detail;
+      const data = jquery.datepicker.parseDate("yy-mm-dd", tekst);
+      if (!data || jquery.datepicker.formatDate("yy-mm-dd", data) !== tekst) return;
+      const kalendarz = jquery(pole);
       const format = kalendarz.datepicker("option", "dateFormat");
-      const adapter = jquery.data(termin.poleOd, "asystentKalendarz");
+      const adapter = jquery.data(pole, "asystentKalendarz");
       const reguly = adapter?.instancja === instancja ? adapter.regulyDaty : null;
       // Zapis przez istniejący adapter DOM nie może pomijać powiązanych pól ani callbacków wyboru.
       if (["altField", "onSelect"].some(opcja => kalendarz.datepicker("option", opcja)) ||
@@ -33,7 +40,7 @@
           : jquery.datepicker.parseDate(format, granica, instancja.settings);
         if (!dzien || kierunek * (data - dzien) > 0) return;
       }
-      if (termin.poleDo.value) {
+      if (!zakres && termin.poleDo.value) {
         const koniec = jquery.data(termin.poleDo, "datepicker");
         const formatKonca = koniec ? jquery(termin.poleDo).datepicker("option", "dateFormat") : format;
         const dataKonca = jquery.datepicker.parseDate(formatKonca, termin.poleDo.value, (koniec || instancja).settings);
@@ -42,6 +49,14 @@
       const wartosc = jquery.datepicker.formatDate(format, data, instancja.settings);
       termin.formularz.dispatchEvent(new CustomEvent("asystent-termin-format", { detail: wartosc }));
     } catch { /* Nierozpoznany format lub ograniczenie pozostawia datę do ręcznego wpisania. */ }
+  }
+
+  function odswiezWyborTerminu(zdarzenie) {
+    const pole = zdarzenie.target;
+    const jquery = globalThis.jQuery;
+    if (pole.tagName !== "SELECT" || pole.form !== rozpoznajNowyTermin()?.formularz || !jquery?.fn?.chosen ||
+        !jquery(pole).data("chosen")) return;
+    jquery(pole).trigger("chosen:updated").trigger("liszt:updated");
   }
 
   function lokalizacjaPola(pole, terminy = znajdzTerminy()) {
@@ -130,6 +145,7 @@
     zakonczono = false;
     document.addEventListener("asystent-kalendarz-konfiguracja", przyjmijKonfiguracje);
     document.addEventListener("asystent-termin-sprawdz-date", sprawdzDateTerminu);
+    document.addEventListener("asystent-termin-odswiez-wybor", odswiezWyborTerminu);
     document.addEventListener("focus", obsluzFocus, true);
     document.addEventListener("pointerdown", podlaczIstniejace, true);
     document.addEventListener("DOMContentLoaded", podlaczIstniejace);
@@ -142,6 +158,7 @@
     obserwator.disconnect();
     document.removeEventListener("asystent-kalendarz-konfiguracja", przyjmijKonfiguracje);
     document.removeEventListener("asystent-termin-sprawdz-date", sprawdzDateTerminu);
+    document.removeEventListener("asystent-termin-odswiez-wybor", odswiezWyborTerminu);
     document.removeEventListener("focus", obsluzFocus, true);
     document.removeEventListener("pointerdown", podlaczIstniejace, true);
     document.removeEventListener("DOMContentLoaded", podlaczIstniejace);

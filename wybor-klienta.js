@@ -74,5 +74,10 @@
     };
     biblioteka(pole).on("autocompleteopen.asystentNip", wzbogac);
   }
-  globalThis.asystentWyborKlienta = { podlacz, normalizujNip };
+  function opiszDopasowanie(rekord) {
+    const nip = normalizujNip(rekord.nip);
+    return [rekord.nazwa, rekord.miejscowosc, nip && `NIP ${nip}`, `ID ${rekord.identyfikator}`].filter(Boolean).join(" — ");
+  }
+
+  globalThis.asystentWyborKlienta = { podlacz, normalizujNip, opiszDopasowanie };
 })();

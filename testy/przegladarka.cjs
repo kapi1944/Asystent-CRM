@@ -195,7 +195,7 @@ const dokument = `<!doctype html><html lang="pl"><meta charset="utf-8"><title>Te
     console.log("OK: zamiana zbiorcza, ponowna analiza, usunięcie wiersza bez porównania, filtr style i change unieważniają nieaktualne dane panelu");
     const manifest = JSON.parse(pliki.readFileSync(sciezka.join(katalog, "manifest.json"), "utf8"));
     sprawdz.equal(manifest.manifest_version, 3);
-    sprawdz.deepEqual(manifest.permissions, ["storage", "sidePanel"]);
+    sprawdz.deepEqual(manifest.permissions, ["storage", "sidePanel", "alarms"]);
     sprawdz.deepEqual(manifest.content_scripts[0].matches, ["https://crm-semper.pl/cmr/wavepanel/*"]);
     for (const plik of [...manifest.content_scripts[0].js, ...manifest.content_scripts[0].css]) sprawdz.ok(pliki.existsSync(sciezka.join(katalog, plik)));
     console.log("OK: manifest i komplet plików rozszerzenia");

@@ -58,7 +58,7 @@ testuj("Router odrzuca inną kartę, powtórzony numer i zmianę aktywnej karty"
   const otoczenie = srodowisko();
   await otoczenie.chrome.runtime.onConnect.emit(otoczenie.port);
   await otoczenie.port.onMessage.emit({ typ: "polacz", okno: 1 });
-  const akcja = { typ: "akcja", karta: 1, kontekst: otoczenie.kontekst, klucz: "import", zdarzenie: "click", numer: 1 };
+  const akcja = { typ: "akcja", karta: 1, kontekst: otoczenie.kontekst, klucz: "import", zdarzenie: "click", generacja: 0, numer: 1 };
   await otoczenie.port.onMessage.emit({ ...akcja, karta: 2 });
   sprawdz.equal(otoczenie.wywolania.filter(wpis => wpis.wiadomosc?.typ === "akcja").length, 0);
   await otoczenie.port.onMessage.emit(akcja);
@@ -74,7 +74,7 @@ testuj("Powrót bez close pozostawia nieaktywny panel; zamknięcie Port nie poka
   const otoczenie = srodowisko();
   await otoczenie.chrome.runtime.onConnect.emit(otoczenie.port);
   await otoczenie.port.onMessage.emit({ typ: "polacz", okno: 1 });
-  await otoczenie.port.onMessage.emit({ typ: "plywajacy", karta: 1, kontekst: otoczenie.kontekst, numer: 1 });
+  await otoczenie.port.onMessage.emit({ typ: "plywajacy", karta: 1, kontekst: otoczenie.kontekst, generacja: 0, numer: 1 });
   sprawdz.equal(otoczenie.wywolania.at(-1).wiadomosc.typ, "plywajacy");
   sprawdz.equal(otoczenie.komunikaty.at(-1).typ, "brak");
   await otoczenie.port.onMessage.emit({ typ: "odswiez" });

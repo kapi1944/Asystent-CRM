@@ -90,12 +90,32 @@ const tabela = ["26.10.2026", "", "", "1/2", "Lubuski Urząd Wojewódzki", "Gorz
     sprawdz.match(await sekcja.innerText(), /Brak zmian do zastosowania/);
     sprawdz.equal(await karta.locator("#uwagi").inputValue(), uwagi);
 
+    const innaGrupa = tabela.split("\t").map((wartosc, indeks) => indeks === 3 ? "2/2" : wartosc).join("\t");
+    const karty = sekcja.locator("#szkolenia-wynik > details");
+    const zrodlo = sekcja.locator("#szkolenia-zrodlo");
+    const analizuj = sekcja.getByRole("button", { name: "Analizuj", exact: true });
+    await zrodlo.fill(tabela + "\n" + innaGrupa);
+    await analizuj.click();
+    sprawdz.equal(await karty.count(), 2);
+    const pierwsza = karty.nth(0), druga = karty.nth(1);
+    const kluczPierwszej = await pierwsza.getAttribute("data-asystent-sekcja");
+    const kluczDrugiej = await druga.getAttribute("data-asystent-sekcja");
+    sprawdz.notEqual(kluczPierwszej, kluczDrugiej);
+    sprawdz.equal(await pierwsza.evaluate(wezel => wezel.open), true);
+    await pierwsza.getByText("Pozostałe dane z tabelki").click();
+    await zrodlo.fill(innaGrupa + "\n" + tabela);
+    await analizuj.click();
+    sprawdz.equal(await pierwsza.getAttribute("data-asystent-sekcja"), kluczDrugiej);
+    sprawdz.equal(await pierwsza.evaluate(wezel => wezel.open), false);
+    sprawdz.equal(await druga.getAttribute("data-asystent-sekcja"), kluczPierwszej);
+    sprawdz.equal(await druga.evaluate(wezel => wezel.open && wezel.querySelector("details").open), true);
+
     const przygotuj = `AsystentFormularzTerminu.przygotujUzupelnienieTerminu({ data: "2026-10-26", miasto: "Nowe", typ: "Zamknięte", uwagi: "Inne" })`;
     await karta.evaluate(() => { document.querySelector("#typ").value = "inny"; });
     sprawdz.deepEqual(await izolowany(przygotuj + ".operacje.map(operacja => operacja.etykieta)"), ["Uwagi"]);
     const zZastapieniem = przygotuj.replace("uwagi:", "zastap: true, uwagi:");
     sprawdz.deepEqual(await izolowany(zZastapieniem + ".operacje.map(({ etykieta, opisPrzed }) => [etykieta, opisPrzed])"),
-      [["Miejscowość", "Gorzów Wielkopolski"], ["Typ szkolenia", "Otwarte"], ["Uwagi", uwagi]]);
+      [["Ośrodek", "Gorzów Wielkopolski"], ["Typ szkolenia", "Otwarte"], ["Uwagi", uwagi]]);
     await izolowany(`globalThis.planTestu = ${zZastapieniem}; true`);
     await karta.evaluate(() => { document.querySelector('#typ option[value="kod-42"]').disabled = true; });
     await sprawdz.rejects(izolowany("AsystentFormularzTerminu.uzupelnijTermin(planTestu)"), /dostępne opcje zmieniły się/);
@@ -118,7 +138,7 @@ const tabela = ["26.10.2026", "", "", "1/2", "Lubuski Urząd Wojewódzki", "Gorz
       document.querySelector("#adm_czas").value = "";
       document.querySelector("#adm_czas1").value = "25.10.2026";
     });
-    sprawdz.deepEqual(await izolowany(przygotuj + ".operacje.map(operacja => operacja.etykieta)"), ["Miejscowość", "Uwagi"]);
+    sprawdz.deepEqual(await izolowany(przygotuj + ".operacje.map(operacja => operacja.etykieta)"), ["Ośrodek", "Uwagi"]);
     await izolowany(`globalThis.planTestu = ${przygotuj}; true`);
     await karta.evaluate(() => {
       const pole = document.querySelector("#miasto");
@@ -130,6 +150,66 @@ const tabela = ["26.10.2026", "", "", "1/2", "Lubuski Urząd Wojewódzki", "Gorz
     await sprawdz.rejects(izolowany("AsystentFormularzTerminu.uzupelnijTermin(planTestu)"), /Przerwano uzupełnianie/);
     sprawdz.equal(await karta.evaluate(() => window.zmianyPoWymianie), 0);
     sprawdz.equal(await karta.locator("#uwagi").inputValue(), uwagi);
+    await karta.evaluate(() => {
+      document.querySelector("#miasto").parentElement.outerHTML = '<label>Ośrodek <select id="osrodek"><option value="99">Brak</option>' +
+        '<option value="a">Poznań — Hotel A</option><option value="b">Poznań — Hotel B</option>' +
+        '<option value="0">Warszawa</option><option value="gw">Gorzów   Wielkopolski</option></select></label>';
+      const pole = document.querySelector("#osrodek");
+      window.zdarzeniaOsrodka = [];
+      for (const typ of ["input", "change", "asystent-termin-odswiez-wybor"]) {
+        pole.addEventListener(typ, zdarzenie => window.zdarzeniaOsrodka.push([zdarzenie.type, pole.value, zdarzenie.bubbles]));
+      }
+      document.body.insertAdjacentHTML("beforeend", '<form id="inny"><label>Ośrodek <input id="innePole"></label></form>');
+    });
+    const osrodek = karta.locator("#osrodek");
+    const planOsrodka = (miasto, zastap = false) => "AsystentFormularzTerminu.przygotujUzupelnienieTerminu(" +
+      JSON.stringify({ data: "2026-10-26", miasto, typ: "Zamknięte", uwagi: "", zastap }) + ")";
+    const operacjaOsrodka = miasto => izolowany(planOsrodka(miasto) + '.operacje.find(operacja => operacja.etykieta === "Ośrodek")?.po');
+    const komunikatOsrodka = miasto => izolowany(planOsrodka(miasto) + '.komunikaty.find(tekst => tekst.startsWith("Ośrodek"))');
+    sprawdz.equal(await operacjaOsrodka("Warszawa"), "0", "Rzeczywiste ID 0 jest dostępne");
+    sprawdz.equal(await operacjaOsrodka("   GORZÓW wielkopolski "), "gw");
+    sprawdz.equal(await operacjaOsrodka("Hotel"), undefined);
+    sprawdz.match(await komunikatOsrodka("Łódź"), /brak zgodnej opcji/);
+    sprawdz.equal(await operacjaOsrodka("Poznań"), undefined);
+    sprawdz.match(await komunikatOsrodka("Poznań"), /Hotel A.*Hotel B/);
+    await karta.evaluate(() => { document.querySelector('#osrodek option[value="b"]').disabled = true; });
+    sprawdz.equal(await operacjaOsrodka("Poznań"), "a");
+    await izolowany("globalThis.planOsrodka = " + planOsrodka("Poznań") + "; true");
+    await karta.evaluate(() => { document.querySelector('#osrodek option[value="b"]').disabled = false; });
+    await sprawdz.rejects(izolowany("AsystentFormularzTerminu.uzupelnijTermin(planOsrodka)"), /dostępne opcje zmieniły się/);
+    sprawdz.equal(await osrodek.inputValue(), "99");
+    await izolowany("AsystentFormularzTerminu.uzupelnijTermin(" + planOsrodka("Warszawa") + ")");
+    sprawdz.equal(await osrodek.inputValue(), "0");
+    sprawdz.deepEqual(await karta.evaluate(() => window.zdarzeniaOsrodka), [
+      ["input", "0", true], ["change", "0", true], ["asystent-termin-odswiez-wybor", "0", true]
+    ]);
+    sprawdz.equal(await operacjaOsrodka("Poznań — Hotel B"), undefined);
+    sprawdz.match(await komunikatOsrodka("Poznań — Hotel B"), /Warszawa.*Zachowano/);
+    await izolowany("AsystentFormularzTerminu.uzupelnijTermin(" + planOsrodka("Poznań — Hotel B", true) + ")");
+    sprawdz.equal(await osrodek.inputValue(), "b");
+
+    const panel = karta.locator("#asystent-crm-panel");
+    const diagnostyka = panel.locator("#narzedzia-diagnostyczne");
+    if (!await diagnostyka.evaluate(wezel => wezel.open)) await diagnostyka.locator(":scope > summary").click();
+    const importer = panel.locator("#importer");
+    if (!await importer.evaluate(wezel => wezel.open)) await importer.locator(":scope > summary").click();
+    await importer.locator("#zakres").selectOption("zgloszenie");
+    await importer.locator("#wiadomosc").fill("Dane szkolenia:\nLokalizacja: Poznań");
+    await importer.locator("#parsuj").click();
+    await importer.locator("#przygotuj").click();
+    sprawdz.match(await importer.locator("#przypisania").innerText(), /Hotel A.*Hotel B/);
+    sprawdz.equal(await importer.locator(".przypisanie input[type=checkbox]").isDisabled(), true);
+    await importer.locator("#wiadomosc").fill("Dane szkolenia:\nMiejscowość: GORZÓW  wielkopolski");
+    await importer.locator("#parsuj").click();
+    await importer.locator("#przygotuj").click();
+    sprawdz.match(await importer.locator("#przypisania").innerText(), /Obecnie: Poznań.*Propozycja: Gorzów/);
+    const zgoda = importer.locator(".przypisanie input[type=checkbox]");
+    sprawdz.equal(await zgoda.isChecked(), false);
+    sprawdz.equal(await osrodek.inputValue(), "b");
+    await zgoda.check();
+    await importer.locator("#wypelnij").click();
+    sprawdz.equal(await osrodek.inputValue(), "gw");
+    sprawdz.equal(await karta.locator("#innePole").inputValue(), "");
     sprawdz.equal(await karta.evaluate(() => window.zapisyCrm), 0);
     sprawdz.deepEqual(bledy, []);
     console.log("OK: panel i osobne światy, nowy termin, data, ochrona zakresu, typ i miejscowość, Uwagi, ręczny wybór i przerwanie po wymianie formularza.");

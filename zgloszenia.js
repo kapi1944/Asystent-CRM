@@ -5,7 +5,7 @@
     ["tytul", "szkolenie", "Tytuł", ["tytuł", "tytuł szkolenia"], "tekst"],
     ["terminOd", "szkolenie", "Termin od", ["termin od", "data od"], "data"],
     ["terminDo", "szkolenie", "Termin do", ["termin do", "data do"], "data"],
-    ["miastoSzkolenia", "szkolenie", "Miasto szkolenia", ["miasto", "miasto szkolenia"], "tekst"],
+    ["miastoSzkolenia", "szkolenie", "Miasto szkolenia", ["miasto", "miasto szkolenia", "miejscowość", "lokalizacja"], "tekst"],
     ["cenaNetto", "szkolenie", "Cena netto", ["cena netto"], "cena"],
     ["zakwaterowanie", "szkolenie", "Zakwaterowanie", ["zakwaterowanie"], "tekst"],
     ["certyfikat", "szkolenie", "Rodzaj certyfikatu", ["rodzaj certyfikatu"], "tekst"],

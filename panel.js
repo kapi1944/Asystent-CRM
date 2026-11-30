@@ -55,7 +55,7 @@
           <div id="akcje-uczestnikow" hidden>
           <button id="zamien-wszystkie" class="drugi">⇄ Zamień Imię/Nazwisko we wszystkich</button>
           <div id="podglad-importu"></div>
-          <details><summary>Ustawienia dodawania uczestników</summary>
+          <details id="ustawienia-dodawania-uczestnikow"><summary>Ustawienia dodawania uczestników</summary>
             <p>Domyślne dane nowych uczestników</p>
             <p class="pomoc">Wskaż sprawdzony przycisk CRM „Dodaj” dotyczący wybranej tabeli. Import obejmuje widoczne wiersze; sprawdź filtry i paginację.</p>
             <button id="odczytaj-dodaj" class="drugi">Odczytaj przyciski Dodaj</button>
@@ -84,12 +84,12 @@
           <p id="wersja-rozszerzenia" class="pomoc"></p>
           <details id="dokumenty"><summary>Diagnostyka i przypisanie druków CRM</summary>
             <p id="status-drukow" role="status" aria-live="polite">Przypisz sprawdzone akcje bieżącego widoku CRM poniżej.</p>
-            <details><summary>Przypisanie istniejących akcji CRM</summary>
+            <details id="sekcja-przypisania-drukow"><summary>Przypisanie istniejących akcji CRM</summary>
               <p class="pomoc">Wskaż wszystkie kontrolki rzeczywistego paska bezpośrednio pod tabelą uczestników. Po pełnym przypisaniu zastąpią je proxy wywołujące oryginały. GÓRA/DÓŁ przypisuj tylko po sprawdzeniu dokumentu. Bez pełnego rozpoznania pozostaje stary pasek.</p>
               <button id="odswiez-akcje" class="drugi">Odczytaj kontrolki strony</button><div id="przypisania-drukow"></div>
             </details>
           </details>
-          <details><summary>Nawigacja CRM</summary><div id="nawigacja"></div></details>
+          <details id="sekcja-nawigacji"><summary>Nawigacja CRM</summary><div id="nawigacja"></div></details>
         <details id="importer"><summary>Zgłoszenie z wiadomości e-mail</summary>
           <p class="pomoc">Rozpoznawane są jawne pary „Pole: wartość”. Dla miasta, telefonu i e-maila podaj sekcję: Dane szkolenia, Dane osoby lub Dane firmy/faktury. Format historycznych maili wymaga weryfikacji.</p>
           <label for="wiadomosc">Treść zgłoszenia</label><textarea id="wiadomosc" spellcheck="false"></textarea>
@@ -106,7 +106,7 @@
           <p id="status-diagnostyki" role="status"></p>
           <label for="raport-diagnostyczny">Raport JSON (możesz zaznaczyć i skopiować ręcznie)</label><textarea id="raport-diagnostyczny" readonly></textarea>
         </section>
-        <details><summary>Historia i ustawienia</summary>
+        <details id="historia-i-ustawienia"><summary>Historia i ustawienia</summary>
           <details id="szczegoly-serwisowe"><summary>Lokalny raport serwisowy</summary><button id="generuj-serwisowy" type="button">Przygotuj raport serwisowy</button><label for="raport-serwisowy">Podgląd raportu przed skopiowaniem</label><textarea id="raport-serwisowy" readonly></textarea><button id="kopiuj-serwisowy" type="button" disabled class="drugi ikona-kopiuj">Kopiuj raport po sprawdzeniu</button></details>
           <label for="tryb-interfejsu">Widoczność narzędzi</label><select id="tryb-interfejsu"><option value="standardowy">Standardowy</option><option value="zaawansowany">Zaawansowany</option></select>
           <label for="tryb-panelu">TRYB WYŚWIETLANIA</label>
@@ -172,9 +172,9 @@
   function ustawTrybPanelu(tryb) {
     const zmiana = ustawienia.trybPanelu !== tryb;
     ustawienia.trybPanelu = tryb;
-    element("tryb-panelu").value = tryb;
+    if (element("tryb-panelu").value !== tryb) element("tryb-panelu").value = tryb;
     gospodarz.classList.toggle("boczny", tryb === "boczny");
-    if (tryb === "plywajacy") requestAnimationFrame(skorygujPozycje);
+    if (zmiana && tryb === "plywajacy") requestAnimationFrame(skorygujPozycje);
     if (zmiana) void zapisz("asystentUstawienia", ustawienia);
   }
   function otworzPanelBoczny() {
@@ -363,7 +363,7 @@
   function pobierzStanTechniczny() {
     const formularz = asystent.formularzDodajWielu();
     const zdarzenia = rejestrStatusow.odczytaj();
-    return asystent.generujRaportSerwisowy({
+    const raport = asystent.generujRaportSerwisowy({
       wersjaRozszerzenia: chrome.runtime?.getManifest?.().version,
       kalendarz: globalThis.AsystentMostKalendarza?.stan,
       trybPanelu: ustawienia.trybPanelu, polaczenie: ustawienia.trybPanelu === "boczny" ? Date.now() - ostatniePolaczenie < 6000 ? "polaczono" : "rozlaczono" : "lokalne",
@@ -373,6 +373,8 @@
       import: importTrwa ? { ...stanImportu, stan: "trwa" } : oczekujacyImport && stanImportu.stan === "bezczynny" ? { stan: "oczekujacy", wykonane: 0, razem: oczekujacyImport.osoby.length } : stanImportu, ostatniaOperacja,
       niezgodnosci: [...(!wybranaTabela ? ["CRM_TABLE_NOT_FOUND"] : []), ...(wznowienie ? ["IMPORT_FAILED"] : []), ...(podsumowanieImportu.wymagajacy || podsumowanieImportu.blokadaLimitu ? ["PARTICIPANTS_REVIEW_REQUIRED"] : [])]
     }, zdarzenia);
+    if (asystent.kontrolerPanelu) raport.synchronizacjaSekcji = { ...asystent.kontrolerPanelu.synchronizacjaSekcji };
+    return raport;
   }
   asystent.statusOperacji = statusOperacji;
   asystent.pobierzStanTechniczny = pobierzStanTechniczny;
@@ -476,16 +478,22 @@
   }
   function odswiezTabele() {
     tabele = asystent.znajdzTabele();
-    element("tabela").replaceChildren();
-    dodajOpcje(element("tabela"), "", tabele.length ? "Wybierz tabelę z listą uczestników" : "Nie znaleziono widocznej tabeli");
-    tabele.forEach((opis, indeks) => dodajOpcje(element("tabela"), indeks, `Tabela ${indeks + 1} · ${opis.wiersze.length} wierszy · ${opis.kolumny.join(" / ").slice(0, 110)}`));
+    const lista = element("tabela");
+    const propozycje = [["", tabele.length ? "Wybierz tabelę z listą uczestników" : "Nie znaleziono widocznej tabeli"],
+      ...tabele.map((opis, indeks) => [String(indeks), `Tabela ${indeks + 1} · ${opis.wiersze.length} wierszy · ${opis.kolumny.join(" / ").slice(0, 110)}`])];
+    if (lista.length !== propozycje.length || propozycje.some(([wartosc, tekst], indeks) =>
+        lista.options[indeks].value !== wartosc || lista.options[indeks].textContent !== tekst)) {
+      lista.replaceChildren();
+      for (const [wartosc, tekst] of propozycje) dodajOpcje(lista, wartosc, tekst);
+    }
     let indeks = tabele.findIndex(opis => opis.tabela === wybranaTabela);
     if (indeks < 0 && sygnaturaReczna) {
       const zgodne = tabele.filter(opis => opis.sygnatura === sygnaturaReczna);
       if (zgodne.length === 1) { wybranaTabela = zgodne[0].tabela; indeks = tabele.indexOf(zgodne[0]); }
     }
-    if (indeks >= 0 && JSON.stringify(tabele[indeks].kolumny) === podpisKolumn) element("tabela").value = String(indeks);
+    if (indeks >= 0 && JSON.stringify(tabele[indeks].kolumny) === podpisKolumn) lista.value = String(indeks);
     else {
+      lista.value = "";
       if (wybranaTabela) komunikat("CRM_TABLE_CHANGED", "Tabela lub jej kolumny zmieniły się. Wskaż je ponownie.");
       wybranaTabela = null;
       element("kolumny").hidden = true;
@@ -671,6 +679,8 @@
 
   function pokazPodgladImportu() {
     const pojemnik = element("podglad-importu");
+    const stanySekcji = new Map([...pojemnik.querySelectorAll("details[data-asystent-sekcja]")]
+      .map(sekcja => [sekcja.dataset.asystentSekcja, sekcja.open]));
     pojemnik.replaceChildren();
     let crm = [], porownanieDostepne = false;
     try {
@@ -716,10 +726,14 @@
       znacznik.setAttribute("role", "img");
       znacznik.setAttribute("aria-label", znacznik.title);
       let akcje = wiersz.insertCell();
-      if (["duplikat", "istnieje"].includes(stan)) {
-        akcje = dodajTekst(akcje, "details", "");
-        dodajTekst(akcje, "summary", "Decyzja");
+      function dodajSekcje(rodzic, nazwa, tytul) {
+        const sekcja = dodajTekst(rodzic, "details", "");
+        sekcja.dataset.asystentSekcja = kluczRekordu + "-" + nazwa;
+        sekcja.open = stanySekcji.get(sekcja.dataset.asystentSekcja) ?? false;
+        dodajTekst(sekcja, "summary", tytul);
+        return sekcja;
       }
+      if (["duplikat", "istnieje"].includes(stan)) akcje = dodajSekcje(akcje, "decyzja", "Decyzja");
       for (const [nazwa, kolumna] of [["firstName", 2], ["lastName", 3], ["email", 4]]) {
         const edytor = document.createElement("input"); edytor.value = osoba[nazwa]; edytor.disabled = importTrwa;
         edytor.className = "edycja-uczestnika";
@@ -760,8 +774,7 @@
       if (stan === "kolejnosc") przycisk("Potwierdź kolejność", () => { osoba.kolejnoscPotwierdzona = true; asystent.aktualizujNazwy(osoba); });
       if (["duplikat", "istnieje"].includes(stan)) przycisk("To inna osoba — dodaj osobno", () => { osoba.powtorzeniePotwierdzone = true; osoba.decyzja = "nowa"; });
       if (osoba.dodatkowe?.length) {
-        const szczegoly = dodajTekst(akcje, "details", "");
-        dodajTekst(szczegoly, "summary", "Dodatkowe dane — sprawdź");
+        const szczegoly = dodajSekcje(akcje, "dodatkowe-dane", "Dodatkowe dane — sprawdź");
         dodajTekst(szczegoly, "p", osoba.dodatkowe.join(" · "));
         dodajTekst(szczegoly, "p", osoba.wejscie);
         if (!osoba.dodatkowePotwierdzone) przycisk("Potwierdź pominięcie dodatkowych danych", () => { osoba.dodatkowePotwierdzone = true; });
@@ -1009,15 +1022,22 @@
   function podpisUczestnikow(osoby) {
     return JSON.stringify(osoby.map(osoba => osoba.nazwa));
   }
+  let sekcjeListCRM = new WeakMap();
+  let numerListyCRM = 0;
   function pokazListeCRM(osoby) {
     podpisListyCRM = podpisUczestnikow(osoby);
-    element("lista-crm").replaceChildren();
+    const listaCRM = element("lista-crm");
+    const poprzednia = sekcjeListCRM.get(wybranaTabela);
+    listaCRM.replaceChildren();
     const szczegoly = document.createElement("details");
+    szczegoly.dataset.asystentSekcja = poprzednia?.dataset.asystentSekcja ?? "lista-uczestnikow-" + ++numerListyCRM;
+    szczegoly.open = poprzednia?.open ?? false;
+    sekcjeListCRM.set(wybranaTabela, szczegoly);
     dodajTekst(szczegoly, "summary", `Odczytano ${osoby.length} uczestników — sprawdź listę`);
     const lista = document.createElement("ul");
     osoby.forEach(osoba => dodajTekst(lista, "li", osoba.nazwa));
     szczegoly.append(lista);
-    element("lista-crm").append(szczegoly);
+    listaCRM.append(szczegoly);
   }
   async function dodajHistorie(typ, liczba) {
     historia.unshift({ data: new Date().toISOString(), typ, liczba });
@@ -1083,6 +1103,8 @@
     const kluczeKlienta = ["firma", "ulica", "kod", "miastoFirmy", "telefonFirmy", "emailFirmy", "nip", "osoba"];
     const dane = asystent.polaZgloszenia.filter(pole => daneZgloszenia[pole.klucz] !== undefined && (element("zakres").value !== "klient" || kluczeKlienta.includes(pole.klucz)));
     const pola = asystent.znajdzPola();
+    const formularzTerminu = globalThis.AsystentFormularzTerminu;
+    const termin = formularzTerminu?.rozpoznajNowyTermin();
     if (!dane.length || !pola.length) { komunikat("AUTOFILL_DATA_MISSING", "Brak danych lub widocznych pól formularza CRM."); return; }
     dodajTekst(element("przypisania"), "p", "Sprawdź wartości i ręcznie zatwierdź każde przypisanie. Istniejące wartości wybranych pól zostaną zastąpione. Formularz nie zostanie zapisany.", "pomoc");
     dane.forEach(definicja => {
@@ -1098,23 +1120,33 @@
       dodajOpcje(wybor, "", "Nie uzupełniaj");
       const okreslenia = [...definicja.okreslenia];
       if (definicja.klucz === "osoba" && element("zakres").value === "klient") okreslenia.unshift("osoba kontaktowa");
-      const oceny = pola.map((opis, indeks) => ({ opis, indeks, punkty: asystent.ocenPole(opis, okreslenia) })).sort((pierwszy, drugi) => drugi.punkty - pierwszy.punkty);
+      const dotyczyOsrodka = !!termin && definicja.klucz === "miastoSzkolenia";
+      const osrodek = dotyczyOsrodka ? formularzTerminu.poleOsrodka(termin, pola) : null;
+      const kandydaci = dotyczyOsrodka ? (osrodek ? [{ pole: osrodek, etykieta: "Ośrodek" }] : []) : pola;
+      const oceny = kandydaci.map((opis, indeks) => ({ opis, indeks, punkty: dotyczyOsrodka ? 100 : asystent.ocenPole(opis, okreslenia) }))
+        .sort((pierwszy, drugi) => drugi.punkty - pierwszy.punkty);
       oceny.forEach(({ opis, indeks, punkty }) => dodajOpcje(wybor, indeks, `${opis.etykieta.slice(0, 90)} · ${opis.pole.type || "select"}${punkty ? ` · dopasowanie ${punkty}` : ""}`));
       const najlepsze = oceny.filter(ocena => ocena.punkty === oceny[0].punkty && ocena.punkty >= 80);
       if (najlepsze.length === 1) wybor.value = String(najlepsze[0].indeks);
       const aktualna = dodajTekst(pojemnik, "p", "", "pomoc");
-      let poprzedniaWartosc;
+      let poprzedniaWartosc, dopasowanieOsrodka;
       const pokazAktualna = () => {
-        const pole = wybor.value === "" ? null : pola[Number(wybor.value)]?.pole;
+        const pole = wybor.value === "" ? null : kandydaci[Number(wybor.value)]?.pole;
         poprzedniaWartosc = pole ? (["radio", "checkbox"].includes(pole.type) ? pole.checked : pole.value) : null;
-        aktualna.textContent = pole ? `Obecnie: ${["radio", "checkbox"].includes(pole.type) ? (pole.checked ? "zaznaczone" : "niezaznaczone") : pole.value || "(puste)"}` : "Nie wskazano pola.";
         zgoda.checked = false;
+        if (dotyczyOsrodka) {
+          dopasowanieOsrodka = formularzTerminu.dopasujOsrodek(pole, daneZgloszenia[definicja.klucz]);
+          const { obecna, opcja, wartosc, komunikat } = dopasowanieOsrodka;
+          aktualna.textContent = pole ? `Obecnie: ${obecna || "(puste)"}. ${komunikat || `Propozycja: ${opcja?.label || wartosc}.`}` : komunikat;
+          zgoda.disabled = wartosc === undefined || !pole || poprzedniaWartosc === wartosc;
+        } else aktualna.textContent = pole ? `Obecnie: ${["radio", "checkbox"].includes(pole.type) ? (pole.checked ? "zaznaczone" : "niezaznaczone") : pole.value || "(puste)"}` : "Nie wskazano pola.";
       };
       wybor.addEventListener("change", pokazAktualna);
       pokazAktualna();
       pojemnik.append(wybor);
       element("przypisania").append(pojemnik);
-      przypisania.push({ definicja, zgoda, wybor, pola, odczytajPoprzednia: () => poprzedniaWartosc });
+      przypisania.push({ definicja, zgoda, wybor, pola: kandydaci, odczytajPoprzednia: () => poprzedniaWartosc,
+        terminOsrodka: dotyczyOsrodka ? termin : null, odczytajOsrodek: () => dopasowanieOsrodka });
     });
     element("wypelnij").hidden = false;
     komunikat("AUTOFILL_MAPPING_READY", "Przygotowano propozycje. Zaznacz pola, których przypisanie zostało sprawdzone.");
@@ -1135,14 +1167,39 @@
         if (uzyte.has(pole)) throw new Error("Kilka wartości przypisano do tego samego pola. Popraw przypisania.");
         uzyte.add(pole);
         const pierwotna = daneZgloszenia[przypisanie.definicja.klucz];
+        if (przypisanie.terminOsrodka) {
+          const formularzTerminu = globalThis.AsystentFormularzTerminu;
+          const { wartosc, opcja, obecna } = przypisanie.odczytajOsrodek();
+          const sprawdzOsrodek = (wpisano = false) => {
+            const termin = formularzTerminu.rozpoznajNowyTermin();
+            if (!formularzTerminu.czyTenSamTermin(przypisanie.terminOsrodka, termin) || formularzTerminu.poleOsrodka(termin) !== pole) {
+              throw new Error("Formularz Ośrodka zmienił się. Przygotuj podgląd ponownie.");
+            }
+            const dopasowanie = formularzTerminu.dopasujOsrodek(pole, pierwotna);
+            if (wartosc === undefined || dopasowanie.wartosc !== wartosc || dopasowanie.opcja !== opcja ||
+                (wpisano ? pole.value !== wartosc : dopasowanie.obecna !== obecna)) {
+              throw new Error("Ośrodek lub jego opcje zmieniły się. Przygotuj podgląd ponownie.");
+            }
+          };
+          sprawdzOsrodek();
+          if (!opcja) asystent.przygotujWartosc(pole, wartosc);
+          return { pole, wartosc, sprawdzOsrodek };
+        }
         return { pole, pierwotna, wartosc: asystent.przygotujWartosc(pole, pierwotna) };
       });
       let wykonane = 0;
       try {
         operacje.forEach(operacja => {
           if (kontekstOperacji !== undefined && !asystent.kontekstOperacjiAktualny(kontekstOperacji)) throw new Error("Zmieniono kontekst formularza.");
-          asystent.przygotujWartosc(operacja.pole, operacja.pierwotna);
-          asystent.wpiszWartosc(operacja.pole, operacja.wartosc);
+          if (operacja.sprawdzOsrodek) {
+            operacja.sprawdzOsrodek();
+            const sprawdz = () => operacja.sprawdzOsrodek(true);
+            asystent.wpiszWartosc(operacja.pole, operacja.wartosc, sprawdz);
+            globalThis.AsystentFormularzTerminu.odswiezWyborTerminu(operacja.pole, sprawdz);
+          } else {
+            asystent.przygotujWartosc(operacja.pole, operacja.pierwotna);
+            asystent.wpiszWartosc(operacja.pole, operacja.wartosc);
+          }
           wykonane++;
         });
       } catch {
@@ -1217,13 +1274,26 @@
     } catch (blad) { komunikat("AUTOFILL_FAILED", blad.message); }
   });
 
+  let sygnaturaWartosciTabeli;
+  let sygnaturaNawigacji;
+  function odczytajWartosciTabeli() {
+    return wybranaTabela && JSON.stringify([...wybranaTabela.querySelectorAll("input,select,textarea")]
+      .map(pole => [pole.value, pole.checked]));
+  }
+  function przygotujMigawke() {
+    if (terminOdswiezenia !== undefined || location.href !== ostatniAdres || !gospodarz.isConnected ||
+        sygnaturaWartosciTabeli !== odczytajWartosciTabeli()) odswiezWidok();
+  }
   function odswiezWidok(zmienionyKontekst = false) {
+    clearTimeout(terminOdswiezenia);
+    terminOdswiezenia = undefined;
     element("opcje-pustego-uczestnika").hidden = !asystent.formularzOpcjiPustegoUczestnika();
     element("pusta-partia").hidden = !asystent.formularzDodajWielu();
     if (!gospodarz.isConnected) document.body?.append(gospodarz);
     if (location.href !== ostatniAdres || zmienionyKontekst) {
       ustawDiagnostyke();
       ostatniAdres = location.href;
+      sekcjeListCRM = new WeakMap();
       asystent.wyczyscAkcjeDrukow();
       wyczyscWynik();
       uniewaznijPrzypisania();
@@ -1248,7 +1318,7 @@
     }
     const naglowki = [...document.querySelectorAll("h1, h2")].filter(asystent.widoczny);
     const widok = naglowki.length === 1 ? naglowki[0].textContent.trim().slice(0, 100) : "Widok CRM — wybierz tabelę lub formularz";
-    element("widok").textContent = widok;
+    if (element("widok").textContent !== widok) element("widok").textContent = widok;
     if (widok !== ostatniWidok) { loguj("Zmiana widoku", { naglowki: naglowki.length }); ostatniWidok = widok; }
     odswiezTabele();
     const rozpoznana = asystent.rozpoznajTabeleDodajWielu(tabele);
@@ -1291,8 +1361,13 @@
       } catch { wyczyscWynik(); komunikat("CRM_TABLE_CHANGED", "Tabela uczestników zmieniła się. Wybierz ją ponownie."); }
     }
     odswiezOdczyt();
+    sygnaturaWartosciTabeli = odczytajWartosciTabeli();
+    const nawigacja = asystent.znajdzNawigacje();
+    const podpisNawigacji = JSON.stringify(nawigacja.map(cel => [cel.etykieta, cel.odnosnik?.href, cel.liczba]));
+    if (podpisNawigacji === sygnaturaNawigacji) return;
+    sygnaturaNawigacji = podpisNawigacji;
     element("nawigacja").replaceChildren();
-    asystent.znajdzNawigacje().forEach(cel => {
+    nawigacja.forEach(cel => {
       if (cel.odnosnik) {
         const odnosnik = dodajTekst(element("nawigacja"), "a", cel.etykieta);
         odnosnik.href = cel.odnosnik.href;
@@ -1439,7 +1514,7 @@
     setInterval(() => { if (location.href !== ostatniAdres || !gospodarz.isConnected) odswiezWidok(); }, 1000);
   }
   // Oba widoki korzystają z tej samej instancji operacji i jej stanu w karcie CRM.
-  asystent.widokPanelu = { cien, odswiez: odswiezWidok, trwa: () => importTrwa, ustawTryb: ustawTrybPanelu,
+  asystent.widokPanelu = { cien, odswiez: odswiezWidok, przygotujMigawke, trwa: () => importTrwa, ustawTryb: ustawTrybPanelu,
     stanTechniczny: pobierzStanTechniczny, podsumowanie: () => ({ ...podsumowanieImportu }),
     polaczenie: aktywne => { ostatniePolaczenie = aktywne ? Date.now() : 0; } };
   asystent.gotowoscPanelu = uruchom();

@@ -64,6 +64,7 @@
   }
   document.getElementById("serwis-generuj").addEventListener("click", () => {
     const raport = asystent.generujRaportSerwisowy({ ...stanTechniczny, trybPanelu: "boczny", polaczenie: stanKomunikacji }, [...(stanTechniczny.zdarzenia || []), ...rejestrStatusow.odczytaj()]);
+    raport.synchronizacjaSekcji = { crm: stanTechniczny.synchronizacjaSekcji, panelBoczny: synchronizacjaSekcji };
     document.getElementById("serwis-raport").value = JSON.stringify(raport, null, 2);
     document.getElementById("serwis-kopiuj").disabled = false;
   });
@@ -77,6 +78,9 @@
   let stan;
   let kolejka = [];
   let oczekujace = null;
+  let generacja = null;
+  const oczekujaceSekcje = new Map();
+  const synchronizacjaSekcji = { intencje: 0, aktualizacje: 0, odrzucone: 0 };
   let numer = 0;
   let czasOdpowiedzi = 0;
   let wezly = new Map();
@@ -87,7 +91,7 @@
     powrot.disabled = true;
     stanKomunikacji = kod === "CONNECTION_PENDING" ? "oczekiwanie" : kod === "PANEL_FLOATING_ACTIVE" ? "lokalne" : "rozlaczono";
     pokazStatusPolaczenia(kod, tekst);
-    if (wyczysc) { stan = null; kolejka = []; oczekujace = null; wezly.clear(); tresc.replaceChildren(); }
+    if (wyczysc) { stan = null; kolejka = []; oczekujace = null; oczekujaceSekcje.clear(); wezly.clear(); tresc.replaceChildren(); }
   }
   function wyslijNastepne() {
     if (oczekujace || !port || !kolejka.length) return;
@@ -98,9 +102,15 @@
   }
   function zlec(akcja) {
     if (!stan || gospodarz.inert) return;
-    const polecenie = { ...akcja, karta: stan.karta, kontekst: stan.kontekst, numer: ++numer };
+    const polecenie = { ...akcja, karta: stan.karta, kontekst: stan.kontekst, generacja, numer: ++numer };
+    if (akcja.zdarzenie === "ustawStanSekcji") {
+      oczekujaceSekcje.set(akcja.klucz, polecenie);
+      synchronizacjaSekcji.intencje++;
+      synchronizacjaSekcji.ostatniaIntencja = { klucz: akcja.klucz, poprzedni: !akcja.otwarty, otwarty: akcja.otwarty, numer };
+    }
     const ostatnie = kolejka.at(-1);
-    if (akcja.zdarzenie === "input" && ostatnie?.zdarzenie === "input" && ostatnie.klucz === akcja.klucz) kolejka[kolejka.length - 1] = polecenie;
+    if (["input", "ustawStanSekcji"].includes(akcja.zdarzenie) &&
+        ostatnie?.zdarzenie === akcja.zdarzenie && ostatnie.klucz === akcja.klucz) kolejka[kolejka.length - 1] = polecenie;
     else kolejka.push(polecenie);
     powrot.disabled = true;
     const wyborTrybu = cien.getElementById("tryb-panelu");
@@ -117,30 +127,41 @@
     if (!znaczniki.has(opis.znacznik)) return document.createTextNode("");
     const element = wezly.get(opis.klucz) || document.createElement(opis.znacznik);
     nowe.set(opis.klucz, element);
-    element.dataset.klucz = opis.klucz;
+    if (element.dataset.klucz !== opis.klucz) element.dataset.klucz = opis.klucz;
     for (const atrybut of [...element.attributes]) if (!["data-klucz", "open", "hidden", "disabled", "readonly"].includes(atrybut.name) && !Object.hasOwn(opis.atrybuty, atrybut.name)) element.removeAttribute(atrybut.name);
     for (const [nazwa, wartosc] of Object.entries(opis.atrybuty)) if (dozwoloneAtrybuty.test(nazwa) && element.getAttribute(nazwa) !== wartosc) element.setAttribute(nazwa, wartosc);
-    if (element.tagName === "A") element.setAttribute("href", "#");
-    element.hidden = opis.ukryty === true;
-    if ("disabled" in element) element.disabled = opis.nieaktywny === true;
-    if ("readOnly" in element) element.readOnly = opis.tylkoOdczyt === true;
+    if (element.tagName === "A" && element.getAttribute("href") !== "#") element.setAttribute("href", "#");
+    if (element.hidden !== (opis.ukryty === true)) element.hidden = opis.ukryty === true;
+    if ("disabled" in element && element.disabled !== (opis.nieaktywny === true)) element.disabled = opis.nieaktywny === true;
+    if ("readOnly" in element && element.readOnly !== (opis.tylkoOdczyt === true)) element.readOnly = opis.tylkoOdczyt === true;
     const dzieci = opis.dzieci.map((dziecko, indeks) => pokaz(dziecko, element.childNodes[indeks], nowe));
     dzieci.forEach((dziecko, indeks) => { if (element.childNodes[indeks] !== dziecko) element.insertBefore(dziecko, element.childNodes[indeks] || null); });
     while (element.childNodes.length > dzieci.length) element.lastChild.remove();
-    if (element.tagName === "DETAILS" && element.open !== opis.otwarty) element.open = opis.otwarty === true;
+    if (element.tagName === "DETAILS") {
+      const otwarty = oczekujaceSekcje.get(opis.klucz)?.otwarty ?? (opis.otwarty === true);
+      if (element.open !== otwarty) {
+        synchronizacjaSekcji.aktualizacje++;
+        synchronizacjaSekcji.ostatniaAktualizacja = { klucz: opis.klucz, zrodlo: "migawka", poprzedni: element.open, otwarty };
+        element.open = otwarty;
+      }
+    }
     const zmieniany = kolejka.some(polecenie => polecenie.klucz === opis.klucz) || oczekujace?.klucz === opis.klucz;
     if (!zmieniany) {
       if (typeof opis.wartosc === "string" && "value" in element && element.value !== opis.wartosc) {
         element.value = opis.wartosc;
         if (opis.zaznaczenie && element.id === "faktyczna") element.setSelectionRange(...opis.zaznaczenie);
       }
-      if (typeof opis.zaznaczony === "boolean" && "checked" in element) element.checked = opis.zaznaczony;
+      if (typeof opis.zaznaczony === "boolean" && "checked" in element && element.checked !== opis.zaznaczony) element.checked = opis.zaznaczony;
     }
     return element;
   }
+  function zmienionoKontekst(wiadomosc) {
+    return stan && (stan.karta !== wiadomosc.karta || stan.kontekst.dokument !== wiadomosc.kontekst.dokument ||
+      stan.kontekst.wersja !== wiadomosc.kontekst.wersja);
+  }
   function pokazStan(wiadomosc) {
-    if (stan && (stan.karta !== wiadomosc.karta || stan.kontekst.dokument !== wiadomosc.kontekst.dokument || stan.kontekst.wersja !== wiadomosc.kontekst.wersja)) {
-      kolejka = []; wezly.clear(); tresc.replaceChildren();
+    if (zmienionoKontekst(wiadomosc)) {
+      kolejka = []; oczekujace = null; oczekujaceSekcje.clear(); wezly.clear(); tresc.replaceChildren();
     }
     stan = wiadomosc;
     stanTechniczny = wiadomosc.techniczny || {};
@@ -150,15 +171,16 @@
     const etykieta = aktywne?.getAttribute("aria-label");
     const poczatek = aktywne?.selectionStart;
     const koniec = aktywne?.selectionEnd;
-    styl.textContent = wiadomosc.styl;
+    if (styl.textContent !== wiadomosc.styl) styl.textContent = wiadomosc.styl;
     const korzen = pokaz(wiadomosc.widok, tresc.firstChild, nowe);
     if (tresc.firstChild !== korzen) tresc.replaceChildren(korzen);
     korzen.removeAttribute("aria-hidden");
     wezly = nowe;
     gospodarz.inert = false;
-    powrot.disabled = kolejka.length > 0;
+    const trwaPolecenie = kolejka.length > 0 || !!oczekujace?.numer;
+    powrot.disabled = trwaPolecenie;
     const wyborTrybu = cien.getElementById("tryb-panelu");
-    if (wyborTrybu && kolejka.length) wyborTrybu.disabled = true;
+    if (wyborTrybu && trwaPolecenie) wyborTrybu.disabled = true;
     pokazStatusPolaczenia(kolejka.length || oczekujace ? "CONNECTION_PENDING" : "CONNECTION_READY", kolejka.length || oczekujace ? "Przekazywanie zmian do CRM…" : wiadomosc.trwa ? "Operacja w toku." : "Połączono z CRM.");
     if (aktywne && !aktywne.isConnected && etykieta) {
       const pole = [...cien.querySelectorAll("input[aria-label]")].find(pole => pole.getAttribute("aria-label") === etykieta);
@@ -177,26 +199,64 @@
     rozlacz("Łączenie z aktywną kartą CRM…", "CONNECTION_PENDING");
     const nowe = chrome.runtime.connect({ name: "asystent-panel-boczny" });
     port = nowe;
+    generacja = null;
+    function popros(typ, dane = {}) {
+      oczekujace = { typ, zadanie: ++numer };
+      czasOdpowiedzi = Date.now();
+      try { nowe.postMessage({ ...oczekujace, ...dane }); }
+      catch { rozlacz("Utracono komunikację. Otwórz CRM i połącz ponownie."); }
+    }
     nowe.onMessage.addListener(wiadomosc => {
-      if (port !== nowe) return;
-      if (wiadomosc.typ === "brak") zablokuj(wiadomosc.tekst, true, Object.hasOwn(asystent.definicjeStatusow, wiadomosc.kod) ? wiadomosc.kod : "CONNECTION_LOST");
-      else if (wiadomosc.typ === "blad") {
-        kolejka = []; oczekujace = null;
-        zablokuj(wiadomosc.tekst, false, "COMMAND_REJECTED");
-      } else if (wiadomosc.typ === "stan") {
-        oczekujace = null;
-        pokazStan(wiadomosc);
-        wyslijNastepne();
+      if (port !== nowe || !Number.isInteger(wiadomosc.generacja) || wiadomosc.generacja < generacja) {
+        synchronizacjaSekcji.odrzucone++;
+        return;
       }
+      const nowaGeneracja = generacja !== null && wiadomosc.generacja > generacja;
+      if (nowaGeneracja && wiadomosc.typ !== "brak" && !(wiadomosc.typ === "stan" && wiadomosc.zrodlo === "kontekst")) {
+        synchronizacjaSekcji.odrzucone++;
+        return;
+      }
+      generacja = wiadomosc.generacja;
+      if (wiadomosc.typ === "brak") {
+        zablokuj(wiadomosc.tekst, true, Object.hasOwn(asystent.definicjeStatusow, wiadomosc.kod) ? wiadomosc.kod : "CONNECTION_LOST");
+        return;
+      }
+      const numerPolecenia = wiadomosc.zakonczono;
+      const odpowiedzNaPolecenie = (wiadomosc.zrodlo === "polecenie" || wiadomosc.typ === "blad") &&
+        Number.isSafeInteger(numerPolecenia) && oczekujace?.numer === numerPolecenia && oczekujace.generacja === generacja;
+      const odpowiedzNaOdczyt = ["polacz", "odswiez"].includes(oczekujace?.typ) && oczekujace.zadanie === wiadomosc.zadanie &&
+        (wiadomosc.zrodlo === oczekujace.typ || wiadomosc.typ === "zajety");
+      const zmianaKontekstu = wiadomosc.typ === "stan" && wiadomosc.zrodlo === "kontekst" &&
+        (nowaGeneracja || !stan || zmienionoKontekst(wiadomosc));
+      if (!odpowiedzNaPolecenie && !odpowiedzNaOdczyt && !zmianaKontekstu) {
+        synchronizacjaSekcji.odrzucone++;
+        return;
+      }
+      if (wiadomosc.typ === "blad") {
+        zablokuj(wiadomosc.tekst, true, "COMMAND_REJECTED");
+        return;
+      }
+      if (wiadomosc.typ === "zajety") {
+        oczekujace = null;
+        return;
+      }
+      if (wiadomosc.typ !== "stan") return;
+      if (odpowiedzNaPolecenie && oczekujace.zdarzenie === "ustawStanSekcji") {
+        if (oczekujaceSekcje.get(oczekujace.klucz)?.numer === numerPolecenia) oczekujaceSekcje.delete(oczekujace.klucz);
+        synchronizacjaSekcji.potwierdzono = numerPolecenia;
+      }
+      oczekujace = null;
+      pokazStan(wiadomosc);
+      wyslijNastepne();
     });
     nowe.onDisconnect.addListener(() => { if (port === nowe) rozlacz("Utracono połączenie. Połącz ponownie, aby sterować formularzem."); });
-    chrome.windows.getCurrent().then(okno => { if (port === nowe) { oknoWidoku = okno.id; oczekujace = { typ: "polacz" }; czasOdpowiedzi = Date.now(); nowe.postMessage({ typ: "polacz", okno: okno.id }); } }).catch(() => rozlacz("Nie można ustalić okna Chrome."));
+    chrome.windows.getCurrent().then(okno => { if (port === nowe) { oknoWidoku = okno.id; popros("polacz", { okno: okno.id }); } }).catch(() => rozlacz("Nie można ustalić okna Chrome."));
     zegar = setInterval(() => {
       if (oczekujace && Date.now() - czasOdpowiedzi > 5000) return rozlacz("Przekroczono czas odpowiedzi. Sprawdź kartę CRM przed ponowieniem.", "CONNECTION_TIMEOUT");
-      if (!oczekujace && !kolejka.length) { oczekujace = { typ: "odswiez" }; czasOdpowiedzi = Date.now(); nowe.postMessage({ typ: "odswiez" }); }
+      if (!oczekujace && !kolejka.length && stanKomunikacji !== "lokalne") popros("odswiez");
     }, 1000);
   }
-  for (const rodzaj of ["input", "change", "blur", "keydown", "click", "toggle", "paste"]) cien.addEventListener(rodzaj, zdarzenie => {
+  for (const rodzaj of ["input", "change", "blur", "keydown", "click", "paste"]) cien.addEventListener(rodzaj, zdarzenie => {
     const element = zdarzenie.target;
     if (gospodarz.inert || !element.dataset?.klucz) return;
     if (element.readOnly || element.disabled) return;
@@ -212,7 +272,17 @@
     if (element.id === "tryb-panelu" && rodzaj === "input") return;
     if (rodzaj === "click") {
       const akcja = element.closest("button,a");
-      if (!akcja) return;
+      if (!akcja) {
+        const naglowek = element.closest("summary");
+        const sekcja = naglowek?.parentElement;
+        if (!zdarzenie.isTrusted || zdarzenie.defaultPrevented || sekcja?.tagName !== "DETAILS" ||
+            sekcja.firstElementChild !== naglowek || !sekcja.dataset.klucz ||
+            element.isContentEditable || element.closest('input,select,textarea,label,[role="button"],[role="link"]')) return;
+        zdarzenie.preventDefault();
+        sekcja.open = !sekcja.open;
+        zlec({ typ: "akcja", klucz: sekcja.dataset.klucz, zdarzenie: "ustawStanSekcji", otwarty: sekcja.open });
+        return;
+      }
       zdarzenie.preventDefault();
       if (["kopiuj-raport", "kopiuj-serwisowy"].includes(akcja.id)) {
         void navigator.clipboard.writeText(cien.getElementById(akcja.id === "kopiuj-raport" ? "raport-diagnostyczny" : "raport-serwisowy").value).then(() => pokazStatusPolaczenia("REPORT_COPIED")).catch(() => pokazStatusPolaczenia("CLIPBOARD_FAILED"));
@@ -222,11 +292,10 @@
       return;
     }
     if (rodzaj === "change" && element.id === "tryb-panelu") { if (element.value === "plywajacy") powrot.click(); return; }
-    if (rodzaj === "keydown" && (zdarzenie.key !== "Enter" || element.matches("#szkolenia-z-tabelki textarea"))) return;
+    if (rodzaj === "keydown" && (zdarzenie.key !== "Enter" || !element.matches("input,textarea") || element.matches("#szkolenia-z-tabelki textarea"))) return;
     if (rodzaj === "keydown") zdarzenie.preventDefault();
     if (rodzaj === "blur" && !element.matches("input,textarea")) return;
-    if (rodzaj === "toggle" && element.tagName !== "DETAILS") return;
-    zlec({ typ: "akcja", klucz: element.dataset.klucz, zdarzenie: rodzaj, wartosc: element.value, zaznaczony: element.checked, otwarty: element.open, klawisz: zdarzenie.key });
+    zlec({ typ: "akcja", klucz: element.dataset.klucz, zdarzenie: rodzaj, wartosc: element.value, zaznaczony: element.checked, klawisz: zdarzenie.key });
   }, true);
   powrot.addEventListener("click", () => {
     zlec({ typ: "plywajacy" });

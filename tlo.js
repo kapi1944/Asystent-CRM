@@ -1,6 +1,66 @@
 "use strict";
 const polaczeniaPanelu = new Set();
 let stylePanelu;
+const kolejkiImportuTerminow = new Map();
+const waznoscImportuTerminu = 2 * 60 * 60 * 1000;
+const kluczImportuTerminu = karta => `asystentImportTerminu:${karta}`;
+
+function wKolejceImportuTerminu(karta, zadanie) {
+  const poprzednie = kolejkiImportuTerminow.get(karta) ?? Promise.resolve();
+  const obecne = poprzednie.catch(() => {}).then(zadanie);
+  kolejkiImportuTerminow.set(karta, obecne);
+  function zakoncz() {
+    if (kolejkiImportuTerminow.get(karta) === obecne) kolejkiImportuTerminow.delete(karta);
+  }
+  void obecne.then(zakoncz, zakoncz);
+  return obecne;
+}
+
+function obsluzImportTerminu(karta, wiadomosc) {
+  return wKolejceImportuTerminu(karta, async () => {
+    const pamiec = chrome.storage.session;
+    const klucz = kluczImportuTerminu(karta);
+    let operacja = (await pamiec.get(klucz))[klucz];
+    if (operacja && operacja.wygasa <= Date.now()) {
+      await pamiec.remove(klucz);
+      await chrome.alarms.clear(klucz);
+      operacja = undefined;
+    }
+    if (wiadomosc.typ === "wygas") {
+      if (operacja) await chrome.alarms.create(klucz, { when: operacja.wygasa });
+      return {};
+    }
+    if (wiadomosc.typ === "odczytaj") return { operacja };
+    if (wiadomosc.typ === "rozpocznij") {
+      if (operacja) throw new Error("W tej karcie trwa już inny import. Wznów go albo anuluj.");
+    } else {
+      if (!operacja || operacja.id !== wiadomosc.id || operacja.wersja !== wiadomosc.wersja) {
+        throw new Error("Import zmienił się albo wygasł. Otwórz aktualne dane operacji.");
+      }
+      if (wiadomosc.typ === "anuluj") {
+        await pamiec.remove(klucz);
+        await chrome.alarms.clear(klucz);
+        return {};
+      }
+      if (wiadomosc.typ !== "aktualizuj") throw new Error("Nieznana akcja importu terminu.");
+    }
+    const dane = wiadomosc.dane;
+    if (!dane || typeof dane !== "object" || !dane.rekord?.pola || JSON.stringify(dane).length > 100000) {
+      throw new Error("Nieprawidłowe dane robocze importu terminu.");
+    }
+    operacja = { dane, id: operacja?.id ?? crypto.randomUUID(), wersja: (operacja?.wersja ?? 0) + 1,
+      wygasa: Date.now() + waznoscImportuTerminu };
+    await chrome.alarms.create(klucz, { when: operacja.wygasa });
+    await pamiec.set({ [klucz]: operacja });
+    return { operacja };
+  });
+}
+
+chrome.alarms?.onAlarm.addListener(({ name: nazwa }) => {
+  const karta = /^asystentImportTerminu:(\d+)$/.exec(nazwa)?.[1];
+  if (karta !== undefined) void obsluzImportTerminu(Number(karta), { typ: "wygas" }).catch(() => {});
+});
+
 function pobierzStylePanelu() {
   stylePanelu ??= Promise.all(["system-wizualny.css", "panel.css", "motyw-paleta.css", "motyw-panel.css"].map(async plik => {
     const odpowiedz = await fetch(chrome.runtime.getURL(plik));
@@ -39,6 +99,11 @@ function otworzPanel(okno) {
   catch { return Promise.resolve({ otwarto: false }); }
 }
 chrome.runtime.onMessage.addListener((wiadomosc, nadawca, odpowiedz) => {
+  if (wiadomosc?.kanal === "asystent-import-terminu" && nadawca.id === chrome.runtime.id && nadawca.frameId === 0 &&
+      Number.isInteger(nadawca.tab?.id) && stronaCRM(nadawca.url)) {
+    obsluzImportTerminu(nadawca.tab.id, wiadomosc).then(odpowiedz, blad => odpowiedz({ blad: blad.message }));
+    return true;
+  }
   if (wiadomosc?.kanal === "asystent-panel" && wiadomosc.typ === "style" && nadawca.id === chrome.runtime.id &&
       nadawca.tab && stronaCRM(nadawca.url || nadawca.tab.url)) {
     pobierzStylePanelu().then(styl => odpowiedz({ styl })).catch(() => odpowiedz({ blad: "Nie można wczytać lokalnych stylów." }));
@@ -81,7 +146,10 @@ chrome.runtime.onConnect?.addListener(port => {
   if (port.name !== "asystent-panel-boczny" || port.sender?.id !== chrome.runtime.id || port.sender?.url !== chrome.runtime.getURL("sidepanel.html") || port.sender?.tab) { port.disconnect(); return; }
   const polaczenie = { port, sesja: crypto.randomUUID(), okno: null, karta: null, generacja: 0, kontekst: null, zajety: false, wstrzymany: false, ostatniNumer: 0 };
   polaczeniaPanelu.add(polaczenie);
-  const wyslij = wiadomosc => { try { port.postMessage(wiadomosc); } catch { /* Zamknięty widok nie wznawia automatycznie pływającego. */ } };
+  const wyslij = wiadomosc => {
+    try { port.postMessage({ ...wiadomosc, generacja: polaczenie.generacja }); }
+    catch { /* Zamknięty widok nie wznawia automatycznie pływającego. */ }
+  };
   function uniewaznij(tekst, kod = "CONNECTION_LOST") {
     polaczenie.generacja++;
     polaczenie.kontekst = null;
@@ -91,41 +159,52 @@ chrome.runtime.onConnect?.addListener(port => {
     const [karta] = await chrome.tabs.query({ active: true, windowId: polaczenie.okno });
     return karta?.id;
   }
-  async function odswiez() {
-    if (polaczenie.okno === null || polaczenie.zajety || polaczenie.wstrzymany) return;
+  async function odswiez(zrodlo = "kontekst", zadanie) {
+    if (polaczenie.okno === null || polaczenie.wstrzymany) return;
+    if (polaczenie.zajety) {
+      if (zadanie !== undefined) wyslij({ typ: "zajety", zadanie });
+      return;
+    }
     polaczenie.zajety = true;
-    const generacja = polaczenie.generacja;
+    let generacja = polaczenie.generacja;
     try {
       const karta = await aktywnaKarta();
       if (generacja !== polaczenie.generacja) return;
-      if (karta !== polaczenie.karta) { polaczenie.karta = karta; uniewaznij("Łączenie z aktywną kartą…", "CONNECTION_PENDING"); return; }
+      if (karta !== polaczenie.karta) {
+        if (polaczenie.kontekst) uniewaznij("Łączenie z aktywną kartą…", "CONNECTION_PENDING");
+        polaczenie.karta = karta;
+        generacja = polaczenie.generacja;
+        if (zrodlo !== "polacz") zrodlo = "kontekst";
+      }
       const wynik = await chrome.tabs.sendMessage(karta, { kanal: "asystent-panel", typ: "stan", sesja: polaczenie.sesja });
       if (generacja !== polaczenie.generacja) return;
       if (!wynik?.stan) throw new Error();
       polaczenie.kontekst = wynik.stan.kontekst;
-      wyslij({ typ: "stan", karta, ...wynik.stan });
+      wyslij({ typ: "stan", karta, ...wynik.stan, zrodlo, zadanie });
     } catch { if (generacja === polaczenie.generacja) uniewaznij("Brak połączenia z Asystentem w aktywnej karcie. Otwórz CRM lub odśwież stronę po przeładowaniu rozszerzenia."); }
     finally { polaczenie.zajety = false; }
   }
   polaczenie.odswiez = odswiez;
   polaczenie.uniewaznij = uniewaznij;
   port.onMessage.addListener(async wiadomosc => {
+    const generacja = polaczenie.generacja;
+    let zajalPolaczenie = false;
     try {
       if (wiadomosc?.typ === "polacz" && Number.isInteger(wiadomosc.okno)) {
         polaczenie.okno = wiadomosc.okno;
         for (const inne of polaczeniaPanelu) if (inne !== polaczenie && inne.okno === polaczenie.okno) inne.port.disconnect();
-        polaczenie.karta = await aktywnaKarta();
-        await odswiez();
+        await odswiez("polacz", wiadomosc.zadanie);
       } else if (wiadomosc?.typ === "odswiez") {
         if (polaczenie.wstrzymany) wyslij({ typ: "brak", tekst: "Aktywny jest panel pływający. Możesz zamknąć ten panel.", kod: "PANEL_FLOATING_ACTIVE" });
-        else await odswiez();
+        else await odswiez("odswiez", wiadomosc.zadanie);
       }
       else if (wiadomosc?.typ === "akcja" || wiadomosc?.typ === "plywajacy") {
-        const generacja = polaczenie.generacja;
         if (polaczenie.zajety || polaczenie.wstrzymany || !polaczenie.kontekst || wiadomosc.karta !== polaczenie.karta ||
+            wiadomosc.generacja !== generacja ||
             wiadomosc.kontekst?.dokument !== polaczenie.kontekst.dokument || wiadomosc.kontekst?.wersja !== polaczenie.kontekst.wersja) throw new Error("Nieaktualny kontekst karty. Sprawdź połączenie.");
-        polaczenie.zajety = true;
-        if (await aktywnaKarta() !== polaczenie.karta || generacja !== polaczenie.generacja) throw new Error("Zmieniono aktywną kartę. Polecenie nie zostało wykonane.");
+        polaczenie.zajety = zajalPolaczenie = true;
+        const karta = polaczenie.karta;
+        if (await aktywnaKarta() !== karta || generacja !== polaczenie.generacja) throw new Error("Zmieniono aktywną kartę. Polecenie nie zostało wykonane.");
         if (!Number.isSafeInteger(wiadomosc.numer) || wiadomosc.numer <= polaczenie.ostatniNumer) throw new Error("Powtórzone polecenie zostało pominięte.");
         polaczenie.ostatniNumer = wiadomosc.numer;
         if (wiadomosc.typ === "plywajacy") {
@@ -134,19 +213,23 @@ chrome.runtime.onConnect?.addListener(port => {
           await chrome.tabs.sendMessage(polaczenie.karta, { kanal: "asystent-panel", typ: "plywajacy" });
           if (chrome.sidePanel?.close) await chrome.sidePanel.close({ windowId: polaczenie.okno }).catch(() => {});
         } else {
-          const wynik = await chrome.tabs.sendMessage(polaczenie.karta, { ...wiadomosc, kanal: "asystent-panel", typ: "akcja", sesja: polaczenie.sesja });
+          const wynik = await chrome.tabs.sendMessage(karta, { ...wiadomosc, kanal: "asystent-panel", typ: "akcja", sesja: polaczenie.sesja });
           if (generacja !== polaczenie.generacja) return;
           if (wynik?.blad) throw Object.assign(new Error(wynik.blad), { kod: wynik.kod });
           if (!wynik?.stan) throw new Error("Brak odpowiedzi kontrolera CRM.");
           polaczenie.kontekst = wynik.stan.kontekst;
-          wyslij({ typ: "stan", karta: polaczenie.karta, ...wynik.stan, zakonczono: wiadomosc.numer });
+          wyslij({ typ: "stan", karta, ...wynik.stan, zrodlo: "polecenie", zakonczono: wiadomosc.numer });
         }
       }
-    } catch (blad) { wyslij({ typ: "blad", kod: blad.kod || "COMMAND_REJECTED", tekst: blad.message, zakonczono: wiadomosc?.numer }); }
-    finally { polaczenie.zajety = false; }
+    } catch (blad) {
+      if (generacja === polaczenie.generacja) wyslij({ typ: "blad", kod: blad.kod || "COMMAND_REJECTED", tekst: blad.message, zakonczono: wiadomosc?.numer });
+    } finally {
+      if (zajalPolaczenie) polaczenie.zajety = false;
+    }
   });
   port.onDisconnect.addListener(() => {
     polaczeniaPanelu.delete(polaczenie);
+    polaczenie.generacja++;
     if (polaczenie.karta !== null) void chrome.tabs.sendMessage(polaczenie.karta, { kanal: "asystent-panel", typ: "rozlaczono", sesja: polaczenie.sesja }).catch(() => {});
   });
 });
@@ -162,5 +245,10 @@ chrome.tabs.onUpdated?.addListener((karta, zmiany) => {
   for (const polaczenie of polaczeniaPanelu) if (polaczenie.karta === karta) polaczenie.uniewaznij("Strona jest przeładowywana. Poczekaj na połączenie.", "CONNECTION_PENDING");
 });
 chrome.tabs.onRemoved?.addListener(karta => {
+  void wKolejceImportuTerminu(karta, async () => {
+    const klucz = kluczImportuTerminu(karta);
+    await chrome.storage.session.remove(klucz);
+    await chrome.alarms.clear(klucz);
+  }).catch(() => {});
   for (const polaczenie of polaczeniaPanelu) if (polaczenie.karta === karta) polaczenie.uniewaznij("Karta CRM została zamknięta.");
 });

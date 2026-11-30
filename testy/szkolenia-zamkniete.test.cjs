@@ -103,6 +103,7 @@ testuj("Podgląd uwag jest idempotentny i nie tworzy uczestników ani danych zap
 
 testuj("Panel edytuje wyłącznie podgląd, a zapis dotyczy tylko oddzielnego ustawienia", async () => {
   class Kontrolka extends EventTarget {
+    dataset = {};
     dzieci = [];
     value = "";
     append(...dzieci) { this.dzieci.push(...dzieci); }

@@ -78,8 +78,23 @@
 
   function ocenSzkolenie(pola, potwierdzonyTrener = false) {
     const bledy = {};
-    let termin, grupa, liczba;
-    try { termin = normalizujWartosc(pola.termin, "data"); }
+    let termin, koniec, grupa, liczba;
+    try {
+      const tekst = pola.termin.trim();
+      const pelneDaty = tekst.split(/\s+[-–—]\s+|\s*[–—]\s*/);
+      const skroconyZakres = /^(\d{1,2})(?:[./](\d{1,2}))?\s*[-–—]\s*(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(tekst);
+      if (skroconyZakres) {
+        const [, dzienOd, miesiacOd, dzienDo, miesiacDo, rok] = skroconyZakres;
+        const zloz = (dzien, miesiac) => `${rok}-${miesiac.padStart(2, "0")}-${dzien.padStart(2, "0")}`;
+        termin = normalizujWartosc(zloz(dzienOd, miesiacOd ?? miesiacDo), "data");
+        koniec = normalizujWartosc(zloz(dzienDo, miesiacDo), "data");
+      } else {
+        termin = normalizujWartosc(pelneDaty[0], "data");
+        if (pelneDaty.length > 2) throw new Error("Wskaż jeden zakres dat szkolenia.");
+        if (pelneDaty.length === 2) koniec = normalizujWartosc(pelneDaty[1], "data");
+      }
+      if (koniec && koniec < termin) throw new Error("Koniec terminu jest przed jego początkiem.");
+    }
     catch (blad) { bledy.termin = blad.message; }
     if (pola.grupa.trim()) {
       const czesci = pola.grupa.trim().match(/^(\d+)\s*\/\s*(\d+)$/)?.slice(1).map(Number);
@@ -105,7 +120,7 @@
     for (const klucz of ["klient", "tytul", "typ"]) {
       if (!pola[klucz]?.trim()) bledy[klucz] = "Uzupełnij pole.";
     }
-    return { bledy, termin, miasto, trener, grupa, liczba };
+    return { bledy, termin, miasto, trener, grupa, liczba, ...(koniec ? { koniec } : {}) };
   }
 
   function przygotujUwagi(ocena, uwagi = "") {
@@ -124,6 +139,178 @@
     const kluczTypu = "asystentDomyslnyTypSzkolenia";
     const polaGlowne = new Set(["termin", "grupa", "klient", "miasto", "trener", "tytul", "liczba"]);
     let rekordy = [], bledy = [], przeanalizowane = "", zegar;
+    const sekcjeRekordow = new WeakMap();
+    let numerSekcji = 0;
+    const importTerminu = globalThis.AsystentCRM.importTerminu;
+    const pamiec = importTerminu?.polacz();
+    let rekordAktywny, zajety = false, uzbrojony, zapisTrwa = false;
+    let zegarOperacji;
+    const nazwyWynikow = {
+      zapisano: "Zapisano i potwierdzono", odrzucono: "CRM odrzucił zapis",
+      niepotwierdzony: "Wynik zapisu niepotwierdzony", interwencja: "Wymagana ręczna interwencja"
+    };
+
+    const operacja = () => pamiec?.operacja?.dane;
+    const oczekujeNaWynik = () => ["zapis-trwa", "wynik"].includes(operacja()?.etap);
+    const stanOperacji = pamiec && dodaj(sekcja, "div");
+    const komunikatOperacji = pamiec && dodaj(stanOperacji, "p");
+    komunikatOperacji?.setAttribute("role", "status");
+    const wznow = pamiec && przycisk(stanOperacji, "Wznów import");
+    const anuluj = pamiec && przycisk(stanOperacji, "Anuluj i usuń dane importu");
+    const sprawdzWynik = pamiec && przycisk(stanOperacji, "Sprawdź wynik zapisu");
+
+    function przycisk(rodzic, tekst) {
+      const element = dodaj(rodzic, "button", tekst);
+      element.type = "button";
+      return element;
+    }
+
+    function pokazOperacje() {
+      if (!pamiec) return;
+      const dane = operacja();
+      clearTimeout(zegarOperacji);
+      wznow.hidden = !dane || !!rekordAktywny || oczekujeNaWynik();
+      anuluj.hidden = !dane;
+      sprawdzWynik.hidden = !oczekujeNaWynik() || ["zapisano", "odrzucono"].includes(dane.wynik?.status);
+      komunikatOperacji.textContent = dane?.wynik ? `${nazwyWynikow[dane.wynik.status]}${dane.wynik.identyfikator ? " · ID " + dane.wynik.identyfikator : ""}.` :
+        dane?.etap === "zapis-trwa" ? "Oczekiwanie na potwierdzenie zapisu CRM." :
+          dane ? `Rozpoczęty import · ${dane.rekord.pola.tytul}` : "";
+      if (dane?.tworzenieTytulu && !dane.rekord.dopasowania.tytuly) komunikatOperacji.textContent += " Po pracy w formularzu wyszukaj tytuł ponownie.";
+      if (dane?.blad) komunikatOperacji.textContent += " " + dane.blad;
+      if (dane) zegarOperacji = setTimeout(() => {
+        void zrob(async () => {
+          if (await pamiec.odczytaj()) return;
+          rekordAktywny = uzbrojony = undefined;
+          wyczysc("Dane robocze importu wygasły.");
+        });
+      }, Math.max(0, pamiec.operacja.wygasa - Date.now()) + 50);
+    }
+
+    async function zrob(zadanie) {
+      if (zajety) return;
+      zajety = true;
+      try { await zadanie(); }
+      catch (blad) {
+        if (rekordAktywny && !oczekujeNaWynik()) await pamiec.zapisz({ blad: blad.message }).catch(() => {});
+        pokazOperacje();
+        komunikatOperacji.textContent = blad.message;
+      } finally { zajety = false; }
+    }
+
+    function migawka(rekord) {
+      const { oryginal, pola, wejscie, uwagi, potwierdzonyTrener, dopasowania, dataDo } = rekord;
+      return structuredClone({ oryginal, pola, wejscie, uwagi, potwierdzonyTrener, dopasowania, dataDo });
+    }
+
+    async function zapiszRekord(rekord, zmiany = {}) {
+      if (rekord !== rekordAktywny || oczekujeNaWynik()) return;
+      await pamiec.zapisz({ rekord: migawka(rekord), ...zmiany });
+      pokazOperacje();
+    }
+
+    function odtworz() {
+      if (!operacja() || oczekujeNaWynik()) return;
+      rekordAktywny = structuredClone(operacja().rekord);
+      zrodlo.value = przeanalizowane = rekordAktywny.oryginal.wejscie;
+      rekordy = [rekordAktywny];
+      bledy = [];
+      wynik.replaceChildren();
+      pokazRekord(rekordAktywny).open = true;
+      sekcja.open = true;
+      podsumuj();
+      pokazOperacje();
+    }
+
+    async function odczytajWynik() {
+      const zapis = operacja()?.zapis;
+      if (!zapis || !oczekujeNaWynik()) return;
+      let wynikZapisu;
+      try {
+        wynikZapisu = await importTerminu.sprawdzWynik(zapis);
+      } catch {
+        wynikZapisu = { status: "interwencja" };
+      }
+      await pamiec.zapisz({ etap: "wynik", wynik: wynikZapisu });
+      pokazOperacje();
+    }
+
+    if (pamiec) {
+      pokazOperacje();
+      wznow.addEventListener("click", odtworz);
+      anuluj.addEventListener("click", () => void zrob(async () => {
+        await pamiec.anuluj();
+        rekordAktywny = uzbrojony = undefined;
+        zapisTrwa = false;
+        wyczysc("Anulowano import i usunięto dane robocze.");
+        pokazOperacje();
+      }));
+      sprawdzWynik.addEventListener("click", () => void zrob(odczytajWynik));
+      void zrob(async () => {
+        await pamiec.odczytaj();
+        pokazOperacje();
+        if (operacja()?.etap === "zapis-trwa" && operacja()?.zapis.dokument !== importTerminu.dokument) await odczytajWynik();
+        odtworz();
+      });
+      nasluchujZapisu();
+      window.addEventListener("pageshow", zdarzenie => {
+        if (!zdarzenie.persisted || !sekcja.isConnected) return;
+        rekordAktywny = uzbrojony = undefined;
+        zapisTrwa = false;
+        nasluchujZapisu();
+        void zrob(async () => {
+          if (!(await pamiec.odczytaj())) wyczysc("Dane robocze nie są już dostępne.");
+          pokazOperacje();
+          odtworz();
+        });
+      });
+    }
+
+    function nasluchujZapisu() {
+      const dokumentPanelu = new AbortController();
+      window.addEventListener("pagehide", () => dokumentPanelu.abort(), { once: true });
+      function obsluz(zdarzenie) {
+        if (uzbrojony?.ponawiany) return;
+        if (!sekcja.isConnected) { dokumentPanelu.abort(); return; }
+        const klikniecie = zdarzenie.type === "click";
+        const link = klikniecie ? zdarzenie.target.closest?.("a#todo_del") : null;
+        if (klikniecie && !link) return;
+        const termin = uzbrojony?.termin ?? globalThis.AsystentFormularzTerminu?.rozpoznajNowyTermin();
+        if (!termin || (klikniecie ? document.querySelectorAll("a#todo_del").length !== 1 :
+            zdarzenie.target !== termin.formularz)) return;
+        const przypisanie = rekordAktywny?.dopasowania.tytuly;
+        if (!uzbrojony && przypisanie?.identyfikator !== termin.identyfikator) return;
+        zdarzenie.preventDefault();
+        zdarzenie.stopImmediatePropagation();
+        if (zapisTrwa || !zdarzenie.isTrusted) return;
+        const przyciskZapisu = uzbrojony?.przyciskZapisu;
+        if (!uzbrojony || (klikniecie && link !== przyciskZapisu)) {
+          komunikatOperacji.textContent = "Przed zapisem sprawdź pola i zweryfikuj ten formularz w Asystencie.";
+          return;
+        }
+        zapisTrwa = true;
+        const gotowy = uzbrojony;
+        void (async () => {
+          let oznaczonoProbe = false;
+          try {
+            gotowy.sprawdz();
+            await zapiszRekord(rekordAktywny, { etap: "zapis-trwa", zapis: gotowy.zapis, blad: "" });
+            oznaczonoProbe = true;
+            gotowy.sprawdz();
+            gotowy.ponawiany = true;
+            try {
+              if (klikniecie) przyciskZapisu.click();
+              else termin.formularz.requestSubmit(zdarzenie.submitter || undefined);
+            } finally { gotowy.ponawiany = false; }
+          } catch (blad) {
+            zapisTrwa = oznaczonoProbe;
+            if (oznaczonoProbe) await pamiec.zapisz({ etap: "wynik", wynik: { status: "interwencja" }, blad: blad.message });
+            pokazOperacje();
+            komunikatOperacji.textContent = blad.message;
+          }
+        })().catch(() => { komunikatOperacji.textContent = "Przerwano zapis. Sprawdź stan bezpośrednio w CRM."; });
+      }
+      for (const typ of ["click", "submit"]) document.addEventListener(typ, obsluz, { capture: true, signal: dokumentPanelu.signal });
+    }
 
     function dodaj(rodzic, znacznik, tekst = "") {
       const wezel = document.createElement(znacznik);
@@ -156,9 +343,37 @@
     }
 
     function pokazRekord(rekord) {
-      const karta = dodaj(wynik, "details");
+      const poprzednieSekcje = sekcjeRekordow.get(rekord);
+      const kluczSekcji = poprzednieSekcje?.kluczSekcji ?? ++numerSekcji;
+      const sekcje = { kluczSekcji };
+      sekcjeRekordow.set(rekord, sekcje);
+      function dodajSekcje(nazwa, rodzic) {
+        const sekcja = document.createElement("details");
+        sekcja.dataset.asystentSekcja = "szkolenie-" + kluczSekcji + "-" + nazwa;
+        sekcja.open = poprzednieSekcje?.[nazwa]?.open ?? false;
+        rodzic?.append(sekcja);
+        sekcje[nazwa] = sekcja;
+        return sekcja;
+      }
+      const karta = dodajSekcje("podglad", wynik);
       const naglowek = dodaj(karta, "summary");
-      const dodatkowe = document.createElement("details");
+      let rozpocznij;
+      if (pamiec) {
+        rozpocznij = przycisk(karta, "Rozpocznij dodawanie terminu");
+        rozpocznij.hidden = rekord === rekordAktywny;
+        rozpocznij.addEventListener("click", () => void zrob(async () => {
+          if (zrodlo.value !== przeanalizowane || Object.keys(rekord.ocena.bledy).length) return;
+          const formularz = globalThis.AsystentFormularzTerminu;
+          await pamiec.rozpocznij({ rekord: migawka(rekord), etap: "dopasowania", blad: "" });
+          rekordAktywny = rekord;
+          rozpocznij.hidden = true;
+          pokazOperacje();
+          pokazPowiazania();
+          odswiez();
+          if (!formularz?.rozpoznajNowyTermin()) importTerminu.przejdzDoWyszukiwarki();
+        }));
+      }
+      const dodatkowe = dodajSekcje("pozostale");
       dodaj(dodatkowe, "summary", "Pozostałe dane z tabelki");
       const bledyPol = new Map();
       function dodajPole(rodzic, klucz, etykieta, wartosc, wielowierszowe, zmien) {
@@ -193,12 +408,13 @@
       etykietaPotwierdzenia.append(" Potwierdzam, że fraza trenera zawiera wyłącznie nazwisko.");
       potwierdzenie.addEventListener("change", () => { rekord.potwierdzonyTrener = potwierdzenie.checked; odswiezPoEdycji(); });
       dodajPole(karta, "typ", "Typ szkolenia", rekord.pola.typ, false, wartosc => { rekord.pola.typ = wartosc; });
+      if (pamiec) dodajPole(karta, "data-do", "Termin do (RRRR-MM-DD)", rekord.dataDo ?? ocenSzkolenie(rekord.pola, rekord.potwierdzonyTrener).koniec ?? "", false, wartosc => { rekord.dataDo = wartosc.trim(); });
       const odczyt = dodaj(karta, "p");
       odczyt.className = "pomoc";
       karta.append(dodatkowe);
       dodajPole(karta, "uwagi", "Własne uwagi", rekord.uwagi, true, wartosc => { rekord.uwagi = wartosc; });
       const podglad = dodajPole(karta, "podglad", "Podgląd Uwag", "", true);
-      const wyszukiwanie = dodaj(karta, "details");
+      const wyszukiwanie = dodajSekcje("dopasowania", karta);
       dodaj(wyszukiwanie, "summary", "Dopasowania w CRM (tytuł, klient, trener)");
       const stanWyszukiwania = dodaj(wyszukiwanie, "p");
       stanWyszukiwania.setAttribute("role", "status");
@@ -210,54 +426,131 @@
         wiele: "Kilka dopasowań — wybierz właściwe z listy.",
         podobne: "Tylko podobne pozycje — wymagany wybór.",
         brak: "Nie znaleziono.",
-        "bez-zrodla": "Wyszukiwanie w CRM nie jest jeszcze podłączone — wybierz ręcznie w formularzu CRM."
+        "bez-zrodla": "Brak potwierdzonego źródła wyszukiwania w tym widoku CRM.",
+        blad: "CRM nie udostępnił wyników wyszukiwania."
       };
+      let generacjaWyszukiwania = 0;
       szukaj.addEventListener("click", async () => {
+        if (szukaj.disabled || zrodlo.value !== przeanalizowane) return;
+        const generacja = ++generacjaWyszukiwania;
+        const adres = typeof location === "undefined" ? "" : location.href;
+        const aktualne = () => generacja === generacjaWyszukiwania && karta.isConnected && !wynik.hidden && adres === location.href;
+        szukaj.disabled = true;
         listy.replaceChildren();
-        const zrodlo = globalThis.AsystentCRM.zrodloDopasowan;
+        const adapter = globalThis.AsystentCRM.zrodloDopasowan;
         const ocena = rekord.ocena;
         const zadania = [
           ["tytuly", "Tytuł szkolenia", rekord.pola.tytul, dopasowania.dopasujTytul, false],
           ["klienci", "Klient", rekord.pola.klient, dopasowania.dopasujKlienta, true],
           ["trenerzy", "Trener", ocena.bledy.trener ? "" : ocena.trener, dopasowania.dopasujTrenera, false]
         ];
-        stanWyszukiwania.textContent = "";
-        for (const [nazwaZrodla, etykieta, fraza, dopasuj, zNip] of zadania) {
-          let kandydaci;
-          try { kandydaci = fraza && typeof zrodlo?.[nazwaZrodla] === "function" ? await zrodlo[nazwaZrodla](fraza) : undefined; }
-          catch { kandydaci = undefined; }
-          const dopasowanie = dopasuj(fraza, kandydaci);
+        stanWyszukiwania.textContent = "Szukam rekordów CRM…";
+        const dopasowaniaZadan = await Promise.all(zadania.map(async ([nazwa, , fraza, dopasuj]) => {
+          try {
+            const kandydaci = !fraza ? undefined : importTerminu ? await importTerminu.szukaj(nazwa, fraza) : await adapter?.[nazwa]?.(fraza);
+            return dopasuj(fraza, kandydaci);
+          } catch (blad) { return { status: "blad", kandydaci: [], blad: blad.message }; }
+        }));
+        szukaj.disabled = false;
+        if (!aktualne()) return;
+        const bledyWyszukiwania = [];
+        for (const [indeksZadania, [nazwaZrodla, etykieta, fraza, , zNip]] of zadania.entries()) {
+          const dopasowanie = dopasowaniaZadan[indeksZadania];
           const wiersz = dodaj(listy, "p");
-          wiersz.textContent = `${etykieta}: ${fraza ? komunikatyStatusu[dopasowanie.status] : "uzupełnij frazę wyszukiwania."}`;
+          const opisWyniku = zNip && dopasowanie.status === "brak" && dopasowanie.kandydaci.length ?
+            "Brak zgodnej nazwy. Zweryfikuj rekordy zwrócone przez CRM." : komunikatyStatusu[dopasowanie.status];
+          wiersz.textContent = `${etykieta}: ${fraza ? opisWyniku : "uzupełnij frazę wyszukiwania."}${dopasowanie.blad ? " " + dopasowanie.blad : ""}`;
+          if (dopasowanie.blad) bledyWyszukiwania.push(`${etykieta}: ${dopasowanie.blad}`);
+          if (nazwaZrodla === "tytuly" && dopasowanie.status === "brak" && importTerminu) {
+            const utworz = przycisk(listy, "Otwórz formularz nowego szkolenia");
+            utworz.addEventListener("click", () => void zrob(async () => {
+              if (!aktualne() || rekord !== rekordAktywny || oczekujeNaWynik()) throw new Error("Rozpocznij import tego wiersza.");
+              if (operacja()?.tworzenieTytulu) throw new Error("Sprawdź poprzednią próbę utworzenia szkolenia w CRM i ponownie wyszukaj tytuł.");
+              const adresNowego = importTerminu.znajdzAdresNowegoTytulu();
+              if (!adresNowego) throw new Error("Brak jednoznacznego odnośnika Dodaj nowe szkolenie w CRM.");
+              const ponowne = dopasowania.dopasujTytul(fraza, await importTerminu.szukaj("tytuly", fraza));
+              if (!aktualne() || ponowne.status !== "brak" || rekord.dopasowania.tytuly) {
+                throw new Error("Ponownie wyszukaj tytuł. CRM wskazał zmianę wyników lub brak źródła.");
+              }
+              await zapiszRekord(rekord, { etap: "tworzenie-tytulu", tworzenieTytulu: true });
+              if (aktualne()) location.assign(adresNowego);
+            }));
+          }
           if (!dopasowanie.kandydaci.length) continue;
           // Zawsze jawny wybór — także dla klientów o tej samej nazwie i różnych NIP.
           const lista = dodaj(listy, "select");
           lista.id = `szkolenie-${rekord.oryginal.numer}-dopasowanie-${nazwaZrodla}`;
-          dodaj(lista, "option", "— wybierz —").value = "";
-          dopasowanie.kandydaci.forEach((kandydat, indeks) => {
-            const opis = dopasowania.opisKlienta(kandydat);
-            const tekst = zNip ? [opis.nazwa, opis.dodatkowe, opis.nip && `NIP ${opis.nip}`].filter(Boolean).join(" — ") : opis.nazwa;
-            const opcja = dodaj(lista, "option", tekst);
-            opcja.value = String(indeks);
-            if (zNip) opcja.style.cssText = "text-align:right";
-          });
+          lista.setAttribute("aria-label", etykieta);
+          dodaj(lista, "option", "— wybierz i potwierdź —").value = "";
+          for (const kandydat of dopasowanie.kandydaci) {
+            if (!kandydat.identyfikator) continue;
+            const tekst = zNip ? globalThis.asystentWyborKlienta?.opiszDopasowanie(kandydat) : null;
+            dodaj(lista, "option", tekst || `${kandydat.nazwa} — ID ${kandydat.identyfikator}`).value = String(kandydat.identyfikator);
+          }
+          lista.value = rekord.dopasowania[nazwaZrodla]?.identyfikator ?? "";
           lista.addEventListener("change", () => {
-            rekord.dopasowania = { ...rekord.dopasowania, [nazwaZrodla]: dopasowania.wybierz(dopasowanie, lista.value === "" ? NaN : Number(lista.value)).wybor };
+            if (!aktualne() || oczekujeNaWynik()) return;
+            rekord.dopasowania = { ...rekord.dopasowania,
+              [nazwaZrodla]: dopasowanie.kandydaci.find(kandydat => String(kandydat.identyfikator) === lista.value) ?? null };
+            uniewaznijPlan();
+            pokazPowiazania();
+            if (rekord === rekordAktywny) void zapiszRekord(rekord, { etap: "dopasowania", blad: "" }).catch(blad => {
+              komunikatOperacji.textContent = blad.message;
+            });
           });
         }
-        stanWyszukiwania.textContent = "Wybór służy wyłącznie do kontroli; nic nie jest zapisywane w CRM.";
+        stanWyszukiwania.textContent = "Potwierdź właściwe rekordy. Przy identycznych nazwach klientów sprawdź NIP i miejscowość.";
+        pokazPowiazania();
+        if (rekord === rekordAktywny) void zapiszRekord(rekord, { blad: bledyWyszukiwania.join(" ") }).catch(blad => {
+          komunikatOperacji.textContent = blad.message;
+        });
       });
+      const powiazania = pamiec && dodaj(wyszukiwanie, "p");
+      const otworzTermin = pamiec && przycisk(wyszukiwanie, "Otwórz nowy termin wybranego szkolenia");
+      otworzTermin?.addEventListener("click", () => void zrob(async () => {
+        if (rekord !== rekordAktywny || oczekujeNaWynik() || zrodlo.value !== przeanalizowane) return;
+        const tytul = rekord.dopasowania.tytuly;
+        const adres = tytul && importTerminu.znajdzAdresTerminu(tytul);
+        if (!adres) throw new Error("Brak potwierdzonego odnośnika do terminu. Otwórz wybrane szkolenie i formularz z menu CRM.");
+        await zapiszRekord(rekord, { etap: "formularz" });
+        if (rekord.dopasowania.tytuly === tytul && adres === importTerminu.znajdzAdresTerminu(tytul)) location.assign(adres);
+      }));
+
+      function pokazPowiazania() {
+        if (!powiazania) return;
+        powiazania.textContent = Object.values(rekord.dopasowania).filter(Boolean)
+          .map(kandydat => `${kandydat.nazwa} (ID ${kandydat.identyfikator})`).join(" · ");
+        otworzTermin.hidden = rekord !== rekordAktywny || !rekord.dopasowania.tytuly ||
+          typeof globalThis.AsystentCRM.zrodloDopasowan?.odnosnikTerminu !== "function";
+      }
+
       const formularzTerminu = globalThis.AsystentFormularzTerminu;
       let plan;
       let wskazowka, przygotuj, zastosuj, stanFormularza, zmiany;
+      let sprawdzZapis, potwierdzDuplikaty, listaDuplikatow;
       if (formularzTerminu) {
-        const sekcjaCrm = dodaj(karta, "details");
+        const sekcjaCrm = dodajSekcje("formularz-crm", karta);
         dodaj(sekcjaCrm, "summary", "Uzupełnij nowy termin w CRM");
         wskazowka = dodaj(sekcjaCrm, "p");
+        if (pamiec) {
+          const powiazRecznie = przycisk(sekcjaCrm, "Potwierdzam tytuł bieżącego formularza");
+          powiazRecznie.addEventListener("click", () => void zrob(async () => {
+            if (rekord !== rekordAktywny || oczekujeNaWynik() || wynik.hidden) throw new Error("Rozpocznij import tego wiersza.");
+            const termin = formularzTerminu.rozpoznajNowyTermin();
+            if (!termin) throw new Error("Otwórz nowy termin właściwego szkolenia w CRM.");
+            if (rekord.dopasowania.tytuly && rekord.dopasowania.tytuly.identyfikator !== termin.identyfikator) {
+              throw new Error("Formularz dotyczy innego tytułu. Wybierz tytuł ponownie w wyszukiwarce.");
+            }
+            rekord.dopasowania.tytuly = { identyfikator: termin.identyfikator, nazwa: rekord.pola.tytul };
+            await zapiszRekord(rekord, { etap: "formularz" });
+            uniewaznijPlan();
+            pokazPowiazania();
+          }));
+        }
         const etykietaZastapienia = dodaj(sekcjaCrm, "label");
         const zastap = dodaj(etykietaZastapienia, "input");
         zastap.type = "checkbox";
-        etykietaZastapienia.append(" Pokaż także propozycje zastąpienia wpisanej miejscowości lub wybranego typu.");
+        etykietaZastapienia.append(" Pokaż także propozycje zastąpienia wpisanej miejscowości, rekordów lub typu.");
         zastap.addEventListener("change", uniewaznijPlan);
         przygotuj = dodaj(sekcjaCrm, "button", "Potwierdzam szkolenie — sprawdź formularz");
         przygotuj.type = "button";
@@ -267,18 +560,97 @@
         zastosuj = dodaj(sekcjaCrm, "button", "Uzupełnij wskazane pola");
         zastosuj.type = "button";
         zastosuj.hidden = true;
+        if (pamiec) {
+          sprawdzZapis = przycisk(sekcjaCrm, "Zweryfikuj formularz do zapisu");
+          sprawdzZapis.hidden = true;
+          listaDuplikatow = dodaj(sekcjaCrm, "ul");
+          const etykieta = dodaj(sekcjaCrm, "label");
+          potwierdzDuplikaty = dodaj(etykieta, "input");
+          potwierdzDuplikaty.type = "checkbox";
+          etykieta.append(" Sprawdziłem wskazane terminy w CRM i potwierdzam dodanie osobnego terminu.");
+          etykieta.hidden = true;
+          sprawdzZapis.addEventListener("click", () => void zrob(zweryfikujZapis));
+        }
+
+        function daneFormularza() {
+          const proces = rekord === rekordAktywny;
+          return {
+            data: rekord.ocena.termin, dataDo: rekord.dataDo || rekord.ocena.koniec, miasto: rekord.ocena.miasto, typ: rekord.pola.typ,
+            uwagi: przygotujUwagi(rekord.ocena, rekord.uwagi), zastap: zastap.checked, proces,
+            identyfikatorSzkolenia: rekord.dopasowania.tytuly?.identyfikator,
+            identyfikatorKlienta: rekord.dopasowania.klienci?.identyfikator,
+            identyfikatorTrenera: rekord.dopasowania.trenerzy?.identyfikator
+          };
+        }
+
+        function aktualnyFormularz(poprzedni, dane) {
+          if (rekord !== rekordAktywny || !karta.isConnected || wynik.hidden || Object.keys(rekord.ocena.bledy).length ||
+              JSON.stringify(daneFormularza()) !== JSON.stringify(dane) ||
+              !formularzTerminu.czyTenSamTermin(poprzedni, formularzTerminu.rozpoznajNowyTermin())) {
+            throw new Error("Dane importu lub formularz CRM zmieniły się. Przygotuj ponownie.");
+          }
+          const pozostale = formularzTerminu.przygotujUzupelnienieTerminu(dane);
+          if (pozostale.operacje.length || pozostale.blokady.length || !poprzedni.formularz.checkValidity()) {
+            throw new Error("Zweryfikuj powiązania, daty i wymagane pola oryginalnego formularza CRM.");
+          }
+        }
+
+        let sprawdzoneDuplikaty;
+        async function zweryfikujZapis() {
+          if (oczekujeNaWynik() || rekord !== rekordAktywny) return;
+          uzbrojony = undefined;
+          const dane = daneFormularza();
+          const termin = formularzTerminu.przygotujUzupelnienieTerminu(dane).termin;
+          const sprawdz = () => aktualnyFormularz(termin, dane);
+          sprawdz();
+          const zapis = { identyfikatorSzkolenia: dane.identyfikatorSzkolenia, identyfikatorKlienta: dane.identyfikatorKlienta,
+            identyfikatorTrenera: dane.identyfikatorTrenera, data: dane.data, dataDo: dane.dataDo, grupa: rekord.ocena.grupa,
+            dokument: importTerminu.dokument };
+          const kandydaci = await importTerminu.sprawdzDuplikaty(zapis);
+          sprawdz();
+          const klucz = JSON.stringify([zapis, kandydaci]);
+          const wymagaDecyzji = kandydaci === undefined || kandydaci.length > 0;
+          if (sprawdzoneDuplikaty !== klucz || !potwierdzDuplikaty.checked) {
+            sprawdzoneDuplikaty = klucz;
+            listaDuplikatow.replaceChildren();
+            if (!kandydaci) dodaj(listaDuplikatow, "li", "Brak podłączonej listy terminów. Sprawdź istniejące terminy tego szkolenia w CRM.");
+            for (const kandydat of kandydaci ?? []) {
+              dodaj(listaDuplikatow, "li", `Termin ID ${kandydat.identyfikator} · ${kandydat.data} · ${kandydat.powod}`);
+            }
+            potwierdzDuplikaty.parentElement.hidden = !wymagaDecyzji;
+            potwierdzDuplikaty.checked = false;
+            if (wymagaDecyzji) {
+              stanFormularza.textContent = "Sprawdź możliwe duplikaty i potwierdź decyzję.";
+              return;
+            }
+          }
+          const przyciskiZapisu = [...document.querySelectorAll("a#todo_del")];
+          const przyciskZapisu = przyciskiZapisu.length === 1 ? przyciskiZapisu[0] : null;
+          const zwyklyZapis = [...termin.formularz.elements].some(pole => pole.type === "submit" && !pole.matches(":disabled"));
+          if (!przyciskZapisu && !zwyklyZapis) throw new Error("Nie rozpoznano oryginalnej kontrolki zapisu CRM.");
+          await zapiszRekord(rekord, { etap: "gotowy-do-zapisu", blad: "" });
+          sprawdz();
+          uzbrojony = { termin, sprawdz, zapis, przyciskZapisu };
+          stanFormularza.textContent = "Formularz zweryfikowany. Użyj oryginalnego przycisku zapisu CRM.";
+        }
+
         przygotuj.addEventListener("click", () => {
           uniewaznijPlan();
-          if (zrodlo.value !== przeanalizowane || Object.keys(rekord.ocena.bledy).length) return;
+          if (zrodlo.value !== przeanalizowane || Object.keys(rekord.ocena.bledy).length || oczekujeNaWynik()) return;
           odnawiajWaznosc();
           try {
-            plan = formularzTerminu.przygotujUzupelnienieTerminu({
-              data: rekord.ocena.termin, miasto: rekord.ocena.miasto, typ: rekord.pola.typ,
-              uwagi: przygotujUwagi(rekord.ocena, rekord.uwagi), zastap: zastap.checked
-            });
-            for (const { etykieta, opisPrzed, po } of plan.operacje) {
+            const dane = daneFormularza();
+            plan = formularzTerminu.przygotujUzupelnienieTerminu(dane);
+            if (dane.proces) {
+              dodaj(zmiany, "li", `Szkolenie: ${rekord.pola.tytul} (ID ${dane.identyfikatorSzkolenia})`);
+              dodaj(zmiany, "li", `Klient: ${rekord.dopasowania.klienci?.nazwa || "do wyboru"} · Trener: ${rekord.dopasowania.trenerzy?.nazwa || "do wyboru"}`);
+              dodaj(zmiany, "li", `Daty: ${dane.data} – ${dane.dataDo || "do wskazania"} · Miejscowość: ${dane.miasto || "do wpisania"} · Typ: ${dane.typ}`);
+              dodaj(zmiany, "li", `Uwagi: ${dane.uwagi}`);
+              sprawdzZapis.hidden = !!(plan.operacje.length || plan.blokady.length);
+            }
+            for (const { etykieta, opisPrzed, opisPo, po } of plan.operacje) {
               const przed = opisPrzed && etykieta !== "Uwagi" ? `${opisPrzed} → ` : "";
-              dodaj(zmiany, "li", `${etykieta}: ${przed}${etykieta === "Typ szkolenia" ? rekord.pola.typ : po}`);
+              dodaj(zmiany, "li", `${etykieta}: ${przed}${opisPo ?? (etykieta === "Typ szkolenia" ? rekord.pola.typ : po)}`);
             }
             for (const tekst of plan.komunikaty) dodaj(zmiany, "li", tekst);
             stanFormularza.textContent = plan.operacje.length ? "Sprawdź proponowane wartości." : "Brak zmian do zastosowania.";
@@ -286,19 +658,31 @@
           } catch (blad) { stanFormularza.textContent = blad.message; }
         });
         zastosuj.addEventListener("click", () => {
-          if (!plan || zrodlo.value !== przeanalizowane) return;
+          if (!plan || zrodlo.value !== przeanalizowane || oczekujeNaWynik()) return;
           const zatwierdzony = plan;
-          uniewaznijPlan();
+          plan = undefined;
+          zastosuj.hidden = true;
           odnawiajWaznosc();
           try {
             const liczba = formularzTerminu.uzupelnijTermin(zatwierdzony);
-            stanFormularza.textContent = `Uzupełniono pól: ${liczba}. Sprawdź formularz i zapisz ręcznie w CRM.`;
+            const dalszy = formularzTerminu.przygotujUzupelnienieTerminu(zatwierdzony.dane);
+            if (sprawdzZapis && zatwierdzony.dane.proces) sprawdzZapis.hidden = !!(dalszy.blokady.length || dalszy.operacje.length);
+            stanFormularza.textContent = zatwierdzony.dane.proces ?
+              `Uzupełniono pól: ${liczba}. ${dalszy.blokady.join(" ") || "Zweryfikuj formularz do zapisu."}` :
+              `Uzupełniono pól: ${liczba}. Sprawdź formularz i zapisz ręcznie w CRM.`;
           } catch (blad) { stanFormularza.textContent = blad.message; }
         });
       }
 
       function uniewaznijPlan() {
         plan = undefined;
+        if (rekord === rekordAktywny && !zapisTrwa) uzbrojony = undefined;
+        if (sprawdzZapis) {
+          sprawdzZapis.hidden = true;
+          potwierdzDuplikaty.parentElement.hidden = true;
+          potwierdzDuplikaty.checked = false;
+          listaDuplikatow.replaceChildren();
+        }
         if (!zastosuj) return;
         zastosuj.hidden = true;
         zmiany.replaceChildren();
@@ -308,6 +692,7 @@
       function odswiez() {
         const ocena = rekord.ocena = ocenSzkolenie(rekord.pola, rekord.potwierdzonyTrener);
         const gotowy = !Object.keys(ocena.bledy).length;
+        if (rozpocznij) rozpocznij.disabled = !gotowy;
         naglowek.textContent = `Wiersz ${rekord.oryginal.numer} · ${gotowy ? "Gotowy" : "Do poprawy"} · ${rekord.pola.tytul || "Bez tytułu"}`;
         odczyt.textContent = [
           ocena.termin && `Termin: ${ocena.termin}`, ocena.miasto && `Miasto: ${ocena.miasto}`,
@@ -322,18 +707,36 @@
         if (wskazowka) {
           wskazowka.textContent = `Wyszukaj ręcznie w CRM szkolenie „${rekord.pola.tytul}”, klienta „${rekord.pola.klient}” i trenera według nazwiska „${ocena.bledy.trener ? "do poprawy" : ocena.trener}”. Jeśli tytułu brakuje, utwórz szkolenie ręcznie. Przy powtarzających się nazwach wybierz właściwy rekord w CRM, korzystając z NIP lub innych identyfikatorów, jeśli są widoczne.`;
           if (!formularzTerminu.rozpoznajNowyTermin()) {
-            wskazowka.textContent += " Jeśli przejście do nowego terminu przeładuje stronę, wklej tabelkę ponownie w formularzu.";
+            wskazowka.textContent += pamiec ? " Rozpocznij import przed przejściem do innego widoku CRM." :
+              " Jeśli przejście do nowego terminu przeładuje stronę, wklej tabelkę ponownie w formularzu.";
           }
-          przygotuj.disabled = !gotowy;
+          przygotuj.disabled = !gotowy || (!!pamiec && rekord !== rekordAktywny) || oczekujeNaWynik();
         }
       }
       function odswiezPoEdycji() {
+        generacjaWyszukiwania++;
+        listy.replaceChildren();
+        stanWyszukiwania.textContent = "";
+        for (const [rodzaj, pole] of [["tytuly", "tytul"], ["klienci", "klient"], ["trenerzy", "trener"]]) {
+          if (rekord.poprzedniePola?.[pole] !== rekord.pola[pole] ||
+              (pole === "trener" && !rekord.potwierdzonyTrener && dopasowania.wyodrebnijNazwisko(rekord.pola.trener).includes(" "))) {
+            delete rekord.dopasowania[rodzaj];
+          }
+        }
+        rekord.poprzedniePola = { ...rekord.pola };
+        pokazPowiazania();
+        if (rekord === rekordAktywny) void zapiszRekord(rekord, { etap: "dopasowania", blad: "" }).catch(blad => {
+          komunikatOperacji.textContent = blad.message;
+        });
         uniewaznijPlan();
         odswiez();
         podsumuj();
         odnawiajWaznosc();
       }
+      rekord.poprzedniePola = { ...rekord.pola };
+      pokazPowiazania();
       odswiez();
+      return karta;
     }
 
     zrodlo.addEventListener("input", () => { podsumuj(); odnawiajWaznosc(); });
@@ -343,13 +746,32 @@
         odnawiajWaznosc();
         return;
       }
-      const poprzednie = new Map(rekordy.map(rekord => [rekord.oryginal.numer, rekord]));
+      if (rekordAktywny && !oczekujeNaWynik()) {
+        rekordAktywny = uzbrojony = undefined;
+        pokazOperacje();
+      }
       const tabela = odczytajTabeleSzkolen(zrodlo.value);
+      const podpis = (rekord, pola) => JSON.stringify([rekord.oryginal.wejscie, kolumny.map(([klucz]) => pola?.[klucz])]);
+      const poprzednie = new Map(), nowe = new Set(), powtorzone = new Set();
+      for (const rekord of rekordy) {
+        const klucz = podpis(rekord, rekord.wejscie);
+        if (poprzednie.has(klucz)) powtorzone.add(klucz);
+        poprzednie.set(klucz, rekord);
+      }
+      for (const rekord of tabela.rekordy) {
+        const klucz = podpis(rekord, rekord.pola);
+        if (nowe.has(klucz)) powtorzone.add(klucz);
+        nowe.add(klucz);
+      }
       przeanalizowane = zrodlo.value;
       bledy = tabela.bledy;
       rekordy = tabela.rekordy.map(rekord => {
-        const poprzedni = poprzednie.get(rekord.oryginal.numer);
-        if (poprzedni?.oryginal.wejscie === rekord.oryginal.wejscie && kolumny.every(([klucz]) => poprzedni.wejscie[klucz] === rekord.pola[klucz])) return poprzedni;
+        const klucz = podpis(rekord, rekord.pola);
+        const poprzedni = !powtorzone.has(klucz) && poprzednie.get(klucz);
+        if (poprzedni) {
+          poprzedni.oryginal = rekord.oryginal;
+          return poprzedni;
+        }
         return { ...rekord, wejscie: rekord.pola, pola: { ...rekord.pola, typ: typ.value || domyslnyTypSzkolenia }, uwagi: "", potwierdzonyTrener: false, dopasowania: {} };
       });
       wynik.replaceChildren();
@@ -361,7 +783,14 @@
       podsumuj();
       odnawiajWaznosc();
     });
-    element("szkolenia-wyczysc").addEventListener("click", () => wyczysc("Dane robocze usunięte."));
+    element("szkolenia-wyczysc").addEventListener("click", () => {
+      if (oczekujeNaWynik()) return;
+      if (rekordAktywny) {
+        rekordAktywny = uzbrojony = undefined;
+        pokazOperacje();
+      }
+      wyczysc("Dane podglądu usunięte.");
+    });
 
     function ustawTyp(wartosc) {
       typ.value = typeof wartosc === "string" && wartosc.trim() ? wartosc.trim() : domyslnyTypSzkolenia;

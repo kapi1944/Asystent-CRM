@@ -59,11 +59,11 @@
   function dopasujKlienta(nazwa, kandydaci) {
     if (!Array.isArray(kandydaci)) return wynik("bez-zrodla");
     const szukany = klucz(nazwa);
-    const dokladne = kandydaci.filter(k => klucz(k.nazwa) === szukany);
-    if (dokladne.length === 1) return wynik("jedno", dokladne);
-    if (dokladne.length > 1) return wynik("wiele", dokladne);
-    const zblizone = kandydaci.filter(k => podobne(szukany, klucz(k.nazwa)));
-    return zblizone.length ? wynik("podobne", zblizone) : wynik("brak");
+    const dokladne = kandydaci.filter(kandydat => klucz(kandydat.nazwa) === szukany);
+    const pozostali = kandydaci.filter(kandydat => klucz(kandydat.nazwa) !== szukany);
+    if (dokladne.length) return wynik(dokladne.length === 1 ? "jedno" : "wiele", [...dokladne, ...pozostali]);
+    const zblizone = pozostali.filter(kandydat => podobne(szukany, klucz(kandydat.nazwa)));
+    return wynik(zblizone.length ? "podobne" : "brak", kandydaci);
   }
 
   function opisKlienta(kandydat) {
@@ -75,12 +75,14 @@
     if (!Array.isArray(kandydaci)) return wynik("bez-zrodla");
     const szukany = klucz(nazwisko);
     if (!szukany) return wynik("brak");
-    const pasuje = k => {
-      const pelna = klucz(k.nazwa);
-      return pelna === szukany || pelna.split(" ").includes(szukany) || pelna.split(" ").slice(-szukany.split(" ").length).join(" ") === szukany;
+    const nazwiskoKandydata = kandydat => {
+      if (kandydat.nazwisko) return klucz(kandydat.nazwisko);
+      return klucz(kandydat.nazwa).split(" ").slice(-szukany.split(" ").length).join(" ");
     };
-    const zgodne = kandydaci.filter(pasuje);
-    return zgodne.length === 1 ? wynik("jedno", zgodne) : zgodne.length ? wynik("wiele", zgodne) : wynik("brak");
+    const zgodne = kandydaci.filter(kandydat => nazwiskoKandydata(kandydat) === szukany);
+    if (zgodne.length) return wynik(zgodne.length === 1 ? "jedno" : "wiele", zgodne);
+    const zblizone = kandydaci.filter(kandydat => podobne(szukany, nazwiskoKandydata(kandydat)));
+    return zblizone.length ? wynik("podobne", zblizone) : wynik("brak");
   }
 
   // Wybór użytkownika musi wskazywać jednego kandydata z listy; nic nie jest wybierane automatycznie.

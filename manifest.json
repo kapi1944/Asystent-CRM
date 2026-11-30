@@ -5,7 +5,8 @@
   "description": "Lokalny asystent CRM SEMPER: porównanie uczestników i przygotowanie danych zgłoszenia.",
   "permissions": [
     "storage",
-    "sidePanel"
+    "sidePanel",
+    "alarms"
   ],
   "background": { "service_worker": "tlo.js" },
   "minimum_chrome_version": "116",
@@ -31,6 +32,8 @@
         "zgloszenia.js",
         "termin-formularz.js",
         "szkolenia-dopasowania.js",
+        "wybor-klienta.js",
+        "import-terminu.js",
         "szkolenia-zamkniete.js",
         "dom.js",
         "diagnostyka.js",

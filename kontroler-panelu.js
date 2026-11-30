@@ -9,9 +9,13 @@
   let numer = 0;
   let sesja = null;
   let ostatniKontekst;
+  const synchronizacjaSekcji = { ustawienia: 0 };
   const znaczniki = new Set(["DIV", "P", "H2", "H3", "SECTION", "DETAILS", "SUMMARY", "HEADER", "STRONG", "SPAN", "LABEL", "INPUT", "TEXTAREA", "SELECT", "OPTION", "BUTTON", "A", "UL", "LI", "TABLE", "THEAD", "TBODY", "TR", "TH", "TD", "PROGRESS"]);
   const atrybuty = /^(id|class|type|for|title|placeholder|rows|colspan|min|max|value|step|spellcheck|role|data-status-(kod|typ)|data-stan|aria-[a-z-]+)$/;
   function klucz(element) {
+    if (element.tagName === "DETAILS" && (element.id || element.dataset.asystentSekcja)) return "sekcja:" + (element.id || element.dataset.asystentSekcja);
+    if (element.tagName === "SUMMARY" && element.parentElement?.tagName === "DETAILS" &&
+        element.parentElement.firstElementChild === element) return "naglowek:" + klucz(element.parentElement);
     if (element.dataset?.asystentKlucz) return "rekord:" + element.dataset.asystentKlucz;
     if (!klucze.has(element)) klucze.set(element, String(++numer));
     return klucze.get(element);
@@ -52,7 +56,7 @@
   }
   function pobierzStan() {
     const kontekst = aktualizujKontekst();
-    widok.odswiez();
+    widok.przygotujMigawke();
     elementy = new Map();
     return { kontekst, trwa: widok.trwa(), techniczny: widok.stanTechniczny(), podsumowanie: widok.podsumowanie(), styl: widok.cien.querySelector("style").textContent,
       widok: opisz(widok.cien.getElementById("panel")) };
@@ -62,13 +66,23 @@
     const kontekst = aktualizujKontekst();
     if (polecenie.kontekst?.dokument !== kontekst.dokument || polecenie.kontekst?.wersja !== kontekst.wersja) throw new Error("Kontekst CRM zmienił się. Sprawdź bieżącą kartę i ponów analizę.");
     if (sesja !== polecenie.sesja) throw new Error("Ten widok utracił sterowanie kartą CRM.");
-    const element = elementy.get(polecenie.klucz);
+    const rodzaj = polecenie.zdarzenie;
+    const element = rodzaj === "ustawStanSekcji" && typeof polecenie.klucz === "string" ?
+      [...widok.cien.querySelectorAll("details")].find(sekcja => klucz(sekcja) === polecenie.klucz) : elementy.get(polecenie.klucz);
     if (!element?.isConnected || !widok.cien.contains(element) || element.readOnly) throw new Error("Kontrolka zmieniła się. Sprawdź odświeżony podgląd.");
     // Drugie kliknięcie może dotrzeć już po zablokowaniu przycisku przez pierwsze.
     if (element.disabled) return;
     if (element.closest("[hidden]")) throw new Error("Kontrolka jest nieaktywna.");
-    const rodzaj = polecenie.zdarzenie;
-    if (!["input", "change", "click", "blur", "keydown", "toggle", "paste"].includes(rodzaj)) throw new Error("Nieobsługiwane zdarzenie.");
+    if (rodzaj === "ustawStanSekcji") {
+      if (typeof polecenie.otwarty !== "boolean" || element.tagName !== "DETAILS") throw new Error("Nieprawidłowy stan sekcji.");
+      if (element.open !== polecenie.otwarty) {
+        synchronizacjaSekcji.ustawienia++;
+        synchronizacjaSekcji.ostatniaZmiana = { klucz: polecenie.klucz, zrodlo: "panelBoczny", poprzedni: element.open, otwarty: polecenie.otwarty, numer: polecenie.numer };
+        element.open = polecenie.otwarty;
+      }
+      return;
+    }
+    if (!["input", "change", "click", "blur", "keydown", "paste"].includes(rodzaj)) throw new Error("Nieobsługiwane zdarzenie.");
     if (rodzaj === "paste") {
       if (element.id !== "faktyczna" || typeof polecenie.wartosc !== "string" || polecenie.wartosc.length > 200000 ||
           typeof polecenie.tekst !== "string" || polecenie.tekst.length > 200000 || typeof polecenie.html !== "string" || polecenie.html.length > 2000000 ||
@@ -82,11 +96,19 @@
       if (typeof polecenie.wartosc === "string" && "value" in element && polecenie.wartosc.length <= 200000) element.value = polecenie.wartosc;
       if (typeof polecenie.zaznaczony === "boolean" && "checked" in element) element.checked = polecenie.zaznaczony;
     }
-    if (rodzaj === "toggle" && element.tagName === "DETAILS") element.open = polecenie.otwarty === true;
-    else if (rodzaj === "click") element.click();
+    if (rodzaj === "click") element.click();
     else if (rodzaj === "keydown" && polecenie.klawisz === "Enter") element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     else if (rodzaj !== "keydown") element.dispatchEvent(new Event(rodzaj, { bubbles: rodzaj !== "blur" }));
   }
+  widok.cien.addEventListener("click", zdarzenie => {
+    const element = zdarzenie.target;
+    const naglowek = element.closest?.("summary");
+    const sekcja = naglowek?.parentElement;
+    if (!zdarzenie.isTrusted || zdarzenie.defaultPrevented || sekcja?.tagName !== "DETAILS" ||
+        sekcja.firstElementChild !== naglowek || element.isContentEditable ||
+        element.closest('a,button,input,select,textarea,label,[role="button"],[role="link"]')) return;
+    synchronizacjaSekcji.ostatniaZmiana = { klucz: klucz(sekcja), zrodlo: "panelPlywajacy", poprzedni: sekcja.open, otwarty: !sekcja.open };
+  });
   chrome.runtime.onMessage.addListener((wiadomosc, nadawca, odpowiedz) => {
     if (wiadomosc?.kanal !== "asystent-panel" || nadawca.id !== chrome.runtime.id || nadawca.tab ||
         nadawca.url !== chrome.runtime.getURL("tlo.js")) return;
@@ -101,7 +123,11 @@
       } else if (wiadomosc.typ === "akcja") {
         wykonaj(wiadomosc);
         // Blur/Enter mogą odtwarzać edytory dopiero po zakończeniu bieżącego zdarzenia.
-        setTimeout(() => odpowiedz({ stan: pobierzStan() }), 0);
+        if (wiadomosc.zdarzenie === "ustawStanSekcji") odpowiedz({ stan: pobierzStan() });
+        else setTimeout(() => {
+          try { odpowiedz({ stan: pobierzStan() }); }
+          catch (blad) { odpowiedz({ blad: blad.message, kod: "COMMAND_REJECTED" }); }
+        }, 0);
       } else if (wiadomosc.typ === "rozlaczono" && wiadomosc.sesja === sesja) {
         widok.polaczenie(false);
         odpowiedz({ gotowe: true });
@@ -116,6 +142,6 @@
     } });
     return true;
   });
-  asystent.kontrolerPanelu = { pobierzStan, pobierzKontekst };
+  asystent.kontrolerPanelu = { pobierzStan, pobierzKontekst, synchronizacjaSekcji };
   void asystent.gotowoscPanelu.then(() => { ostatniKontekst = pobierzKontekst(); });
 })();
